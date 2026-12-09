@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>智能投放中台 · AI OPERATION PLATFORM</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <!-- 左侧导航 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">智</div>
+      <div class="brand-text">
+        <div class="brand-name">智能投放中台</div>
+        <div class="brand-en">AI OPERATION PLATFORM</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <div class="nav-group">
+        <div class="nav-group-title">工作台</div>
+        <div class="nav-item" data-page="overview">运营总览</div>
+        <div class="nav-item" data-page="review">复盘工作台</div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-title">数据分析</div>
+        <div class="nav-item" data-page="daily">日报周报</div>
+        <div class="nav-item" data-page="weekly">周报分析</div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-item" data-page="realtime">实时看板</div>
+        <div class="nav-subgroup">
+          <div class="nav-item nav-sub" data-page="weekly2">周报分析</div>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-item active" data-page="monthly">月维度分析</div>
+        <div class="nav-subgroup">
+          <div class="nav-item nav-sub" data-page="customer">客户数据</div>
+          <div class="nav-item nav-sub" data-page="huawei-daily">华为日报</div>
+          <div class="nav-item nav-sub" data-page="huawei-hourly">华为时分报</div>
+          <div class="nav-item nav-sub" data-page="ali-auction">阿里拍卖</div>
+          <div class="nav-item nav-sub" data-page="jd-parts">京东部件</div>
+        </div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-item" data-page="assets">资产管理</div>
+      </div>
+
+      <div class="nav-group">
+        <div class="nav-group-title">管理中心</div>
+        <div class="nav-item" data-page="accounts">账户中心</div>
+        <div class="nav-item" data-page="monitor">监控中心</div>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">v1.0 · 演示数据</div>
+  </aside>
+
+  <!-- 主内容 -->
+  <main class="main">
+    <div class="topbar">
+      <div class="crumb">月维度分析 <span class="crumb-sep">/</span> 分月分资源</div>
+      <div class="topbar-right">
+        <span class="demo-tag">示意数据</span>
+        <span class="avatar">OPER</span>
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- 顶部图表区 -->
+      <section class="chart-card card">
+        <div class="card-head">
+          <div class="card-title">月度消耗与偏差 ROI 趋势</div>
+          <div class="card-sub">近 4 个月 · 单位：万元</div>
+        </div>
+        <div class="chart-body">
+          <div id="chart" class="chart"></div>
+          <div class="month-summary">
+            <div class="summary-head">月度达成</div>
+            <table class="summary-table">
+              <thead><tr><th>月份</th><th>状态</th><th>达标</th><th>消耗</th><th>激活/目标</th></tr></thead>
+              <tbody id="summaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 主表格区 -->
+      <section class="table-card card">
+        <div class="card-head table-head-bar">
+          <div>
+            <div class="card-title">1 分月分资源</div>
+            <div class="card-sub">账户 × 资源位，口径对齐星火日报（分账户）</div>
+          </div>
+          <div class="table-tools">
+            <select id="monthSelect" class="select"></select>
+            <button id="downloadBtn" class="btn-primary">下载当前表格</button>
+            <button id="detailBtn" class="btn-link">完整明细</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="dataTable">
+            <thead><tr id="tableHead"></tr></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+        <div class="table-foot">
+          <span id="rowCount"></span>
+          <span>数据为演示用示意数据，非真实投放结果</span>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<!-- 完整明细弹窗 -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal">
+    <div class="modal-head">
+      <span>完整明细 · <span id="modalMonth"></span></span>
+      <button id="modalClose" class="modal-close">×</button>
+    </div>
+    <div class="modal-body">
+      <table class="data-table compact" id="detailTable">
+        <thead><tr id="detailHead"></tr></thead>
+        <tbody id="detailBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
