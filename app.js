@@ -1,4 +1,212 @@
-/* 智能投放中台 · 演示数据版（纯前端，无后端、无真实数据） */
+/* 智能投放中台 · 日报页接去哪儿真实数据，月维度页保留演示数据 */
+
+// ---------- 去哪儿日报（真实数据，来自 qunar-data.js）----------
+const QD = (typeof window !== 'undefined' && window.QUNAR_DAILY) ? window.QUNAR_DAILY : null;
+const qState = { group: '商店', month: 'all', slot: '全部' };
+
+const Q_COLS = [
+  { key: 'date', label: '日期', type: 'text' },
+  { key: 'cost', label: '消耗', type: 'money' },
+  { key: 'show', label: '展示', type: 'num' },
+  { key: 'click', label: '点击', type: 'num' },
+  { key: 'download', label: '下载', type: 'num' },
+  { key: 'click_rate', label: '点击率', type: 'pct' },
+  { key: 'download_cost', label: '下载成本', type: 'money' },
+  { key: 'activate', label: '激活', type: 'num' },
+  { key: 'activate_rate', label: '激活率', type: 'pct' },
+  { key: 'activate_cost', label: '激活成本', type: 'money' },
+  { key: 'pay', label: '付费', type: 'num' },
+  { key: 'pay_cost', label: '付费成本', type: 'money' },
+  { key: 'register', label: '注册', type: 'num' },
+];
+const nfQ = new Intl.NumberFormat('zh-CN');
+const qNum = v => nfQ.format(Math.round(v || 0));
+const qMoney = v => '¥' + nfQ.format(Math.round(v || 0));
+const qPct = v => ((v || 0) * 100).toFixed(2) + '%';
+
+function qSlots(group) {
+  const slots = ((QD && QD.slots_by_group) || {})[group] || [];
+  return slots.filter(s => s !== '商店'); // 过滤掉脏数据里的孤立"商店"槽
+}
+function qMonths() {
+  if (!QD || !QD.meta) return [];
+  const [y1, m1] = (QD.meta.date_min || '2026-01-01').slice(0, 7).split('-').map(Number);
+  const [y2, m2] = (QD.meta.date_max || '2026-12-01').slice(0, 7).split('-').map(Number);
+  const out = []; let y = y1, m = m1;
+  while (y < y2 || (y === y2 && m <= m2)) {
+    out.push(y + '-' + String(m).padStart(2, '0'));
+    m += 1; if (m > 12) { m = 1; y += 1; }
+  }
+  return out.reverse();
+}
+
+// 按 (日期, 资源位) 生成行：合计行(日) + 各资源位子行
+function qBuildRows() {
+  if (!QD) return [];
+  const sel = QD.daily.filter(r =>
+    r.group === qState.group &&
+    (qState.month === 'all' || String(r.date).startsWith(qState.month)));
+  const byDate = {};
+  sel.forEach(r => {
+    if (qState.slot !== '全部' && r.slot !== qState.slot) return;
+    const d = r.date;
+    const a = byDate[d] || (byDate[d] = {});
+    const t = a['__total'] || (a['__total'] = { date: d, show: 0, click: 0, cost: 0, download: 0, activate: 0, register: 0, pay: 0, pay_j: 0 });
+    ['show', 'click', 'cost', 'download', 'activate', 'register', 'pay', 'pay_j'].forEach(k => { t[k] += Number(r[k] || 0); });
+    if (qState.slot === '全部') {
+      const s = a[r.slot] || (a[r.slot] = { date: d, slot: r.slot, show: 0, click: 0, cost: 0, download: 0, activate: 0, register: 0, pay: 0, pay_j: 0 });
+      ['show', 'click', 'cost', 'download', 'activate', 'register', 'pay', 'pay_j'].forEach(k => { s[k] += Number(r[k] || 0); });
+    }
+  });
+  const rows = [];
+  Object.keys(byDate).sort().forEach(d => {
+    const a = byDate[d];
+    const derive = o => {
+      o.click_rate = o.show ? o.click / o.show : 0;
+      o.download_cost = o.download ? o.cost / o.download : 0;
+      o.activate_rate = o.download ? o.activate / o.download : 0;
+      o.activate_cost = o.activate ? o.cost / o.activate : 0;
+      o.pay_cost = o.pay ? o.cost / o.pay : 0;
+      return o;
+    };
+    const total = derive(a['__total']);
+    total.isTotal = true; total.resource = '合计';
+    rows.push(total);
+    if (qState.slot === '全部') {
+      Object.keys(a).filter(k => k !== '__total').sort().forEach(slot => {
+        const sub = derive(a[slot]);
+        sub.isSub = true; sub.resource = slot;
+        rows.push(sub);
+      });
+    }
+  });
+  return rows;
+}
+
+function qFmt(col, row) {
+  const v = row[col.key];
+  switch (col.type) {
+    case 'money': return qMoney(v);
+    case 'num': return qNum(v);
+    case 'pct': return qPct(v);
+    default: return v;
+  }
+}
+
+function renderQunarTable() {
+  const rows = qBuildRows();
+  document.getElementById('qunarTableHead').innerHTML = Q_COLS.map(c => `<th>${c.label}</th>`).join('');
+  document.getElementById('qunarTableBody').innerHTML = rows.length
+    ? rows.map(r => '<tr class="' + (r.isTotal ? 'day-total' : (r.isSub ? 'slot-sub' : '')) + '">' +
+        Q_COLS.map((c, i) => {
+          if (i === 0) return `<td><b>${r.date}</b>${r.resource && r.resource !== '合计' ? ' · ' + r.resource : (r.isTotal ? ' · 合计' : '')}</td>`;
+          return `<td>${qFmt(c, r)}</td>`;
+        }).join('') + '</tr>').join('')
+    : `<tr><td colspan="${Q_COLS.length}" style="text-align:center;color:#9aa3b2;padding:24px">没有匹配的日报数据</td></tr>`;
+  document.getElementById('qunarRowCount').textContent = `共 ${rows.length} 行 · ${qState.group} · ${qState.month} · ${qState.slot}`;
+  document.getElementById('qunarTableTitle').textContent = `${qState.group}日报明细`;
+}
+
+function renderQunarKpis() {
+  const rows = qBuildRows().filter(r => r.isTotal);
+  const sum = k => rows.reduce((s, r) => s + (r[k] || 0), 0);
+  const kpis = [
+    ['消耗合计', qMoney(sum('cost')), '元 · ' + rows.length + ' 天'],
+    ['展示合计', qNum(sum('show')), '次'],
+    ['激活合计', qNum(sum('activate')), '次'],
+    ['付费合计', qNum(sum('pay')), '次'],
+  ];
+  document.getElementById('qunarKpis').className = 'daily-kpis';
+  document.getElementById('qunarKpis').innerHTML = kpis.map(([l, v, m]) =>
+    `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}</div><div class="kpi-meta">${m}</div></div>`).join('');
+}
+
+function renderQunarChart() {
+  const rows = qBuildRows().filter(r => r.isTotal);
+  const el = document.getElementById('qunarChart');
+  if (!rows.length) { el.innerHTML = '<div style="color:#9aa3b2;padding:40px;text-align:center">暂无数据</div>'; return; }
+  const W = 760, H = 240, L = 56, R = 52, T = 18, B = 40;
+  const pw = W - L - R, ph = H - T - B;
+  const maxCost = Math.max(...rows.map(r => r.cost)) || 1;
+  const maxAct = Math.max(...rows.map(r => r.activate)) || 1;
+  const band = pw / rows.length;
+  const bw = Math.max(3, Math.min(26, band * 0.6));
+  let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">`;
+  for (let i = 0; i <= 4; i++) {
+    const y = T + ph - ph * i / 4;
+    svg += `<line x1="${L}" y1="${y}" x2="${W - R}" y2="${y}" stroke="#eef0f4" stroke-width="1"/>`;
+    svg += `<text x="${L - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="#9aa3b2">${Math.round(maxCost * i / 4 / 1000)}k</text>`;
+    svg += `<text x="${W - R + 8}" y="${y + 4}" font-size="10" fill="#9aa3b2">${Math.round(maxAct * i / 4)}</text>`;
+  }
+  const pts = [];
+  rows.forEach((r, i) => {
+    const cx = L + band * i + band / 2;
+    const h = ph * (r.cost / maxCost);
+    const y = T + ph - h;
+    svg += `<rect x="${cx - bw / 2}" y="${y}" width="${bw}" height="${h}" rx="2" fill="#4a78f5"/>`;
+    if (rows.length <= 20) svg += `<text x="${cx}" y="${T + ph + 16}" text-anchor="middle" font-size="9" fill="#9aa3b2">${r.date.slice(5)}</text>`;
+    const ay = T + ph - ph * (r.activate / maxAct);
+    pts.push([cx, ay]);
+  });
+  svg += `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" fill="none" stroke="#e88a1a" stroke-width="1.8"/>`;
+  pts.forEach(p => { svg += `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="#e88a1a"/>`; });
+  svg += '</svg>';
+  el.innerHTML = svg;
+  document.getElementById('qunarChartSub').textContent = `${qState.group} · 按日消耗（柱）/ 激活（线） · ${rows.length} 天`;
+}
+
+function renderQunarAll() {
+  if (!QD) {
+    document.getElementById('qunarTableBody').innerHTML = '<tr><td colspan="14" style="text-align:center;padding:30px;color:#d94a4a">未找到 qunar-data.js，请先运行 account-hub/tools/aggregate_qunar.py 生成数据</td></tr>';
+    return;
+  }
+  renderQunarKpis();
+  renderQunarChart();
+  renderQunarTable();
+  document.getElementById('qunarDataSource').textContent =
+    `${QD.meta ? QD.meta.date_min + ' ~ ' + QD.meta.date_max : ''} · ${QD.meta ? QD.meta.total_rows : 0} 行原始数据`;
+}
+
+function initQunar() {
+  if (!QD) return;
+  const mSel = document.getElementById('qunarMonth');
+  mSel.innerHTML = '<option value="all">全部月份</option>' + qMonths().map(m => `<option value="${m}">${m}</option>`).join('');
+  mSel.value = 'all';
+  const sSel = document.getElementById('qunarSlot');
+  const fillSlots = () => {
+    const slots = qSlots(qState.group);
+    sSel.innerHTML = '<option value="全部">全部资源位</option>' + slots.map(s => `<option value="${s}">${s}</option>`).join('');
+    sSel.value = '全部'; qState.slot = '全部';
+  };
+  fillSlots();
+
+  document.getElementById('qunarGroupTabs').addEventListener('click', e => {
+    const b = e.target.closest('.seg');
+    if (!b) return;
+    document.querySelectorAll('#qunarGroupTabs .seg').forEach(x => x.classList.toggle('active', x === b));
+    qState.group = b.dataset.group;
+    fillSlots();
+    renderQunarAll();
+  });
+  mSel.addEventListener('change', e => { qState.month = e.target.value; renderQunarAll(); });
+  sSel.addEventListener('change', e => { qState.slot = e.target.value; renderQunarAll(); });
+  document.getElementById('qunarDownloadBtn').addEventListener('click', () => {
+    const rows = qBuildRows();
+    const lines = [Q_COLS.map(c => c.label).join(',')];
+    rows.forEach(r => lines.push(Q_COLS.map(c => {
+      let v = r[c.key] ?? '';
+      if (c.type === 'pct') v = ((v || 0) * 100).toFixed(2) + '%';
+      return '"' + String(v).replace(/"/g, '""') + '"';
+    }).join(',')));
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `去哪儿_${qState.group}日报_${qState.month}.csv`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  renderQunarAll();
+}
 
 // ---------- 确定性伪随机，保证每次打开数据一致 ----------
 function seededRandom(seed) {
@@ -308,12 +516,30 @@ function init() {
   mask.addEventListener('click', e => { if (e.target === mask) mask.classList.remove('show'); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') mask.classList.remove('show'); });
 
+  // 导航：日报周报 -> 真实数据页；其它 -> 月维度演示页
+  const crumbs = {
+    daily: ['日报周报', '去哪儿旅行'],
+    monthly: ['月维度分析', '分月分资源'],
+  };
   document.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
       document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
       item.classList.add('active');
+      const page = item.dataset.page === 'daily' ? 'daily' : 'monthly';
+      document.getElementById('page-daily').style.display = page === 'daily' ? '' : 'none';
+      document.getElementById('page-monthly').style.display = page === 'monthly' ? '' : 'none';
+      const c = crumbs[page];
+      if (c) document.getElementById('crumb').innerHTML = c[0] + ' <span class="crumb-sep">/</span> ' + c[1];
+      const tag = document.getElementById('dataTag');
+      if (tag) tag.textContent = page === 'daily' ? '去哪儿真实数据' : '示意数据';
+      if (page === 'monthly' && !window.__monthlyReady) { renderChart(); renderTable(); window.__monthlyReady = true; }
     });
   });
+
+  // 默认进入日报周报页
+  initQunar();
+  document.getElementById('page-daily').style.display = '';
+  document.getElementById('page-monthly').style.display = 'none';
 }
 
 document.addEventListener('DOMContentLoaded', init);

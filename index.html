@@ -27,7 +27,7 @@
 
       <div class="nav-group">
         <div class="nav-group-title">数据分析</div>
-        <div class="nav-item" data-page="daily">日报周报</div>
+        <div class="nav-item active" data-page="daily">日报周报</div>
         <div class="nav-item" data-page="weekly">周报分析</div>
       </div>
 
@@ -39,7 +39,7 @@
       </div>
 
       <div class="nav-group">
-        <div class="nav-item active" data-page="monthly">月维度分析</div>
+        <div class="nav-item" data-page="monthly">月维度分析</div>
         <div class="nav-subgroup">
           <div class="nav-item nav-sub" data-page="customer">客户数据</div>
           <div class="nav-item nav-sub" data-page="huawei-daily">华为日报</div>
@@ -60,20 +60,72 @@
       </div>
     </nav>
 
-    <div class="sidebar-footer">v1.0 · 演示数据</div>
+    <div class="sidebar-footer">v1.1 · 去哪儿真实数据</div>
   </aside>
 
   <!-- 主内容 -->
   <main class="main">
     <div class="topbar">
-      <div class="crumb">月维度分析 <span class="crumb-sep">/</span> 分月分资源</div>
+      <div class="crumb" id="crumb">日报周报 <span class="crumb-sep">/</span> 去哪儿旅行</div>
       <div class="topbar-right">
-        <span class="demo-tag">示意数据</span>
+        <span class="demo-tag" id="dataTag">去哪儿真实数据</span>
         <span class="avatar">OPER</span>
       </div>
     </div>
 
     <div class="content">
+      <!-- ============ 去哪儿日报页 ============ -->
+      <section class="page" id="page-daily">
+        <section class="card daily-filter-card">
+          <div class="card-head">
+            <div class="card-title">去哪儿旅行 · 日报</div>
+            <div class="card-sub">商店 / 非商店 · 数据源：去哪儿-数据汇总.xlsx（日报数据源）</div>
+          </div>
+          <div class="daily-toolbar">
+            <div class="seg-tabs" id="qunarGroupTabs">
+              <button class="seg active" data-group="商店">商店日报</button>
+              <button class="seg" data-group="非商店">非商店日报</button>
+            </div>
+            <select id="qunarMonth" class="select"></select>
+            <select id="qunarSlot" class="select"></select>
+            <button id="qunarDownloadBtn" class="btn-primary">下载 CSV</button>
+          </div>
+        </section>
+
+        <div class="kpi-grid" id="qunarKpis"></div>
+
+        <section class="chart-card card">
+          <div class="card-head">
+            <div class="card-title">消耗与激活趋势</div>
+            <div class="card-sub" id="qunarChartSub">按日 · 柱状消耗 / 折线激活</div>
+          </div>
+          <div class="chart-body">
+            <div id="qunarChart" class="chart"></div>
+          </div>
+        </section>
+
+        <section class="table-card card">
+          <div class="card-head table-head-bar">
+            <div>
+              <div class="card-title" id="qunarTableTitle">商店日报明细</div>
+              <div class="card-sub" id="qunarRowCount">日期 × 资源位</div>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="qunarTable">
+              <thead><tr id="qunarTableHead"></tr></thead>
+              <tbody id="qunarTableBody"></tbody>
+            </table>
+          </div>
+          <div class="table-foot">
+            <span id="qunarDataSource"></span>
+            <span>数据源：去哪儿-数据汇总.xlsx · 日报数据源</span>
+          </div>
+        </section>
+      </section>
+
+      <!-- ============ 月维度分析页（示意数据）============ -->
+      <section class="page" id="page-monthly" style="display:none">
       <!-- 顶部图表区 -->
       <section class="chart-card card">
         <div class="card-head">
@@ -116,6 +168,7 @@
           <span>数据为演示用示意数据，非真实投放结果</span>
         </div>
       </section>
+      </section><!-- /page-monthly -->
     </div>
   </main>
 </div>
@@ -136,6 +189,7 @@
   </div>
 </div>
 
+<script src="qunar-data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
