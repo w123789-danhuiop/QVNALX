@@ -34,7 +34,7 @@
       <div class="nav-group">
         <div class="nav-item" data-page="realtime">实时看板</div>
         <div class="nav-subgroup">
-          <div class="nav-item nav-sub" data-page="weekly2">周报分析</div>
+          <div class="nav-item nav-sub" data-page="hourly">去哪儿时报</div>
         </div>
       </div>
 
@@ -95,6 +95,27 @@
         <div class="kpi-grid" id="weeklyKpis"></div>
 
         <div id="weeklySections"></div>
+      </section>
+
+      <!-- ============ 去哪儿时报页 ============ -->
+      <section class="page" id="page-hourly" style="display:none">
+        <section class="card weekly-filter-card">
+          <div class="card-head">
+            <div class="card-title">去哪儿旅行 · vivo分时数据</div>
+            <div class="card-sub" id="hourlyRange">—</div>
+          </div>
+          <div class="daily-toolbar">
+            <div class="seg-tabs" id="hourlyNodeTabs">
+              <button class="seg active" data-node="12">12点</button>
+              <button class="seg" data-node="10">10点</button>
+              <button class="seg" data-node="15">15点</button>
+              <button class="seg" data-node="18">18点</button>
+              <button class="seg" data-node="21">21点</button>
+            </div>
+            <button id="hourlyDownloadBtn" class="btn-primary">下载 CSV</button>
+          </div>
+        </section>
+        <div id="hourlySections"></div>
       </section>
 
       <!-- ============ 去哪儿日报页 ============ -->
@@ -214,6 +235,7 @@
 
 <script src="qunar-data.js"></script>
 <script src="qunar-weekly.js"></script>
+<script src="qunar-hourly.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

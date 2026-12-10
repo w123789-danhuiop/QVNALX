@@ -446,6 +446,109 @@ function initWeekly() {
   renderWeekly();
 }
 
+// ---------- 去哪儿时报 ----------
+const QH = (typeof window !== 'undefined' && window.QUNAR_HOURLY) ? window.QUNAR_HOURLY : null;
+const hState = { node: '12' };
+const H_COLS = [
+  ['show','曝光量','int'],['download','下载量','int'],['spent','消耗金额','money'],
+  ['click','点击量','int'],['download_rate','下载率','pct'],['download_cost','下载成本','money'],
+  ['activate','激活量','int'],['activate_cost','激活成本','money'],['activate_rate','激活率','pct'],
+  ['pay','付费量','int'],['pay_cost','付费成本','money'],
+];
+function hCell(fmt, v) {
+  if (fmt === 'money') return wMoney(v);
+  if (fmt === 'pct') return wPct(v);
+  return wInt(v);
+}
+function hDeltaCell(d) {
+  if (d === null || d === undefined) return '—';
+  if (typeof d !== 'number' || isNaN(d)) return '—';
+  const cls = d >= 0 ? 'wk-up' : 'wk-down';
+  return `<span class="${cls}">${d >= 0 ? '+' : ''}${(d * 100).toFixed(2)}%</span>`;
+}
+function hBlock2(title, headers, rowsHtml) {
+  return `<section class="card wk-section"><div class="card-head"><div class="wk-sec-title">${title}</div></div>
+    <div class="table-scroll"><table class="data-table wk-table">
+      <thead><tr>${headers.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rowsHtml}</tbody>
+    </table></div></section>`;
+}
+function renderHourly() {
+  const box = document.getElementById('hourlySections');
+  if (!QH) { box.innerHTML = '<div class="card" style="padding:30px;color:#d94a4a">未找到 qunar-hourly.js，请先运行 aggregate_hourly.py</div>'; return; }
+  const node = hState.node;
+  const nd = QH.nodes[node] || QH.nodes['12'];
+  const m = QH.meta;
+  const label = nd.label || `${node}点`;
+  const reachNote = nd.fallback ? ' <span style="font-size:11px;color:#b26a00">（该节点未到，展示最近已达节点累计）</span>' : '';
+  document.getElementById('hourlyRange').textContent =
+    `去哪儿旅行 · vivo分时数据 · ${label} · 今日 ${m.date} vs 昨日 ${m.previous_date} · 最新整点 ${m.latest_hour}:00${reachNote}`;
+
+  const metricHead = ['日期','时间','方向', ...H_COLS.map(c => c[1])];
+  let h1 = '';
+  for (const key of ['商店','非商店']) {
+    const it = (nd.overall||{})[key] || {};
+    h1 += `<tr><td>${m.date}</td><td>${node}</td><td>${key}</td>${H_COLS.map(c => `<td>${hCell(c[2], (it.current||{})[c[0]])}</td>`).join('')}</tr>`;
+    h1 += `<tr><td>${m.previous_date}</td><td>${node}</td><td>${key}</td>${H_COLS.map(c => `<td>${hCell(c[2], (it.previous||{})[c[0]])}</td>`).join('')}</tr>`;
+    h1 += `<tr class="slot-sub"><td>环比</td><td></td><td>${key}</td>${H_COLS.map(c => `<td>${hDeltaCell((it.delta||{})[c[0]])}</td>`).join('')}</tr>`;
+  }
+  let html = hBlock2('一、商店、非商店整体数据与环比', metricHead, h1);
+
+  const blocks = [['二、商店（新老客）出价','商店（新老客）'],['三、商店（新客）出价','商店（新客）'],['四、非商店出价','非商店']];
+  blocks.forEach(([title, key]) => {
+    const bids = (nd.bids||{})[key] || {};
+    const order = ['nobid','付费','激活','注册','其他'];
+    const keys = order.filter(k => bids[k]).concat(Object.keys(bids).filter(k => !order.includes(k)));
+    const headers = ['方向','时间','日期','出价', ...H_COLS.map(c => c[1])];
+    let body = '';
+    keys.forEach(b => {
+      const it = bids[b] || {};
+      const mk = (date, data, isDelta) => {
+        const cells = H_COLS.map(c => isDelta ? hDeltaCell((it.delta||{})[c[0]]) : hCell(c[2], (data||{})[c[0]]));
+        const cls = isDelta ? ' class="slot-sub"' : '';
+        return `<tr${cls}><td>${key}</td><td>${node}</td><td>${date}</td><td>${b}</td>${cells.map(x=>`<td>${x}</td>`).join('')}</tr>`;
+      };
+      body += mk(m.date, it.current, false) + mk(m.previous_date, it.previous, false) + mk('环比', null, true);
+    });
+    if (!body) body = `<tr><td colspan="${headers.length}" style="text-align:center;color:#9aa3b2;padding:16px">暂无数据</td></tr>`;
+    html += hBlock2(title, headers, body);
+  });
+  box.innerHTML = html;
+}
+function initHourly() {
+  if (!QH) return;
+  document.getElementById('hourlyNodeTabs').addEventListener('click', e => {
+    const b = e.target.closest('.seg');
+    if (!b) return;
+    document.querySelectorAll('#hourlyNodeTabs .seg').forEach(x => x.classList.toggle('active', x === b));
+    hState.node = b.dataset.node;
+    renderHourly();
+  });
+  document.getElementById('hourlyDownloadBtn').addEventListener('click', () => {
+    const nd = QH.nodes[hState.node] || {};
+    const lines = [['方向','日期','时间','出价', ...H_COLS.map(c=>c[1])].join(',')];
+    for (const key of ['商店','非商店']) {
+      const it = (nd.overall||{})[key] || {};
+      [['今日',QH.meta.date,it.current],['昨日',QH.meta.previous_date,it.previous]].forEach(([tag,d,data])=>{
+        lines.push([key,d,hState.node,'',...H_COLS.map(c=>data?(data[c[0]]??''):'')].join(','));
+      });
+    }
+    for (const key of ['商店（新老客）','商店（新客）','非商店']) {
+      for (const [b,it] of Object.entries((nd.bids||{})[key]||{})) {
+        [['今日',QH.meta.date,it.current],['昨日',QH.meta.previous_date,it.previous]].forEach(([tag,d,data])=>{
+          lines.push([key,d,hState.node,b,...H_COLS.map(c=>data?(data[c[0]]??''):'')].join(','));
+        });
+      }
+    }
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `去哪儿_时报_${hState.node}点_${QH.meta.date}.csv`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  renderHourly();
+}
+
 // ---------- 确定性伪随机，保证每次打开数据一致 ----------
 function seededRandom(seed) {
   let s = seed >>> 0;
@@ -758,17 +861,20 @@ function init() {
   const crumbs = {
     daily: ['日报周报', '去哪儿旅行'],
     weekly: ['周报分析', '商店 / 非商店'],
+    hourly: ['实时看板', '去哪儿时报'],
     monthly: ['月维度分析', '分月分资源'],
   };
+  const PAGES = ['daily', 'weekly', 'hourly', 'monthly'];
   document.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
       document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
       item.classList.add('active');
       const dp = item.dataset.page;
-      const page = (dp === 'daily' || dp === 'weekly') ? dp : 'monthly';
-      document.getElementById('page-daily').style.display = page === 'daily' ? '' : 'none';
-      document.getElementById('page-weekly').style.display = page === 'weekly' ? '' : 'none';
-      document.getElementById('page-monthly').style.display = page === 'monthly' ? '' : 'none';
+      const page = PAGES.includes(dp) ? dp : 'monthly';
+      PAGES.forEach(p => {
+        const el = document.getElementById('page-' + p);
+        if (el) el.style.display = page === p ? '' : 'none';
+      });
       const c = crumbs[page];
       if (c) document.getElementById('crumb').innerHTML = c[0] + ' <span class="crumb-sep">/</span> ' + c[1];
       const tag = document.getElementById('dataTag');
@@ -780,9 +886,11 @@ function init() {
   // 默认进入日报周报页
   initQunar();
   initWeekly();
-  document.getElementById('page-daily').style.display = '';
-  document.getElementById('page-weekly').style.display = 'none';
-  document.getElementById('page-monthly').style.display = 'none';
+  initHourly();
+  PAGES.forEach(p => {
+    const el = document.getElementById('page-' + p);
+    if (el) el.style.display = p === 'daily' ? '' : 'none';
+  });
 }
 
 document.addEventListener('DOMContentLoaded', init);
