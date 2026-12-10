@@ -208,6 +208,208 @@ function initQunar() {
   renderQunarAll();
 }
 
+// ==================== 去哪儿周报分析（真实数据）====================
+const QW = (typeof window !== 'undefined' && window.QUNAR_WEEKLY) ? window.QUNAR_WEEKLY : null;
+const wState = { group: 'shop' };
+const nfW = new Intl.NumberFormat('zh-CN');
+const wInt = v => nfW.format(Math.round(v || 0));
+const wMoney = v => '¥' + nfW.format(Math.round(v || 0));
+const wPct = v => ((v || 0) * 100).toFixed(2) + '%';
+const wWan = v => (Number(v || 0) / 10000).toFixed(2) + 'w';
+
+// 板块定义：每个板块 = {no,title,dim, cols:[{k,label,fmt}], note}
+// fmt: money / wan / int / pct / ratio(环比，带颜色)
+const SHOP_SECTIONS = [
+  { no: '一', title: '整体数据（两周对比）', dim: 'overview',
+    cols: [['cost','消耗','wan'],['show','展示','int'],['download','下载','int'],['activate','激活','int'],['register','注册','int'],['pay','付费','int'],['cpa','CPA(激活成本)','money'],['pay_cost','付费成本','money']],
+    note: '口径：商店整体（分发+搜索）。消耗环比见每行末列。' },
+  { no: '二', title: '按出价模型 / 版位（分发 · 搜索）', dim: 'slot',
+    cols: [['cost','消耗','wan'],['show','展示','int'],['download','下载','int'],['activate','激活','int'],['cpa','CPA','money'],['download_rate','下载率','pct'],['activate_rate','激活率','pct']],
+    note: '分发与搜索对比：本周搜索 CPA 优于分发时，关注搜索放量。' },
+  { no: '三', title: '按定向人群', dim: 'target',
+    cols: [['cost','消耗','wan'],['show','展示','int'],['activate','激活','int'],['cpa','CPA','money'],['pay','付费','int'],['pay_cost','付费成本','money']],
+    note: '通投/旅游出行意向/购机等人群成本对比，关停高成本尾部人群。' },
+  { no: '四', title: '极速唤新', dim: 'jisuxinhuan',
+    cols: [['cost','消耗','wan'],['show','展示','int'],['download','下载','int'],['activate','激活','int'],['cpa','CPA','money'],['pay_cost','付费成本','money']],
+    note: '极速唤新 vs 常规计划，观察 nobid 开启后的挤压效应。' },
+  { no: '五', title: '单付费：常规 vs 高峰时段提价（含环比）', dim: 'peak',
+    cols: [['cost','消耗','wan'],['show','展示','int'],['activate','激活','int'],['cpa','CPA','money'],['pay','付费','int'],['pay_cost','付费成本','money']],
+    note: '常规计划与高峰时段提价计划的 CPA / 付费成本对比及环比。' },
+  { no: '六', title: '新增权益资源（词包/文案/搜索三图/搜索提词/富媒体大三图）', dim: 'right_collect',
+    cols: [['cost','消耗','wan'],['show','展示','int'],['download','下载','int'],['activate','激活','int'],['cpa','CPA','money'],['pay_cost','付费成本','money']],
+    note: '常规账户权益资源，观察当日 CAC 是否优于考核线。' },
+];
+const NON_SECTIONS = [
+  { no: '一', title: '非商店整体数据概览', dim: 'overview',
+    cols: [['cost','消耗','wan'],['show','展示','int'],['click','点击','int'],['download','下载','int'],['activate','返数激活','int'],['register','注册','int'],['pay','账户付费','int'],['pay_cost','付费成本','money']],
+    note: '口径：非商店整体。返数类指标（新客/付费）来自客户提供数据。' },
+  { no: '二', title: '分账户数据', dim: 'account',
+    cols: [['cost','消耗','wan'],['show','展示','int'],['activate','激活','int'],['cpa','激活成本','money'],['pay','付费','int'],['pay_cost','付费成本','money']],
+    note: 'qunaeer 为主账户，占比约 89%，是效率核心观察对象。' },
+  { no: '三', title: '素材版位数据（视频 / 图片）', dim: 'creative_form',
+    cols: [['cost','消耗','wan'],['cost_share','消耗占比','pct'],['show','展示','int'],['activate','激活','int'],['cpa','激活成本','money'],['pay_cost','付费成本','money']],
+    note: '视频为主承接规格；图片版位小样本观察。' },
+  { no: '四', title: '分业务线（活动 / 机票 / 酒店）', dim: 'biz',
+    cols: [['cost','消耗','wan'],['cost_share','消耗占比','pct'],['activate','激活','int'],['cpa','激活成本','money'],['pay','付费','int'],['pay_cost','付费成本','money']],
+    note: '机票通常是消耗主体，优先筛查其后段付费成本。' },
+  { no: '五', title: '分素材类型（混剪/微动/图片/真人/AI/组合）', dim: 'creative_type',
+    cols: [['cost','消耗','wan'],['cost_share','消耗占比','pct'],['activate','激活','int'],['cpa','激活成本','money'],['pay_cost','付费成本','money']],
+    note: '混剪通常为主素材类型，保留高效组合。' },
+  { no: '六', title: '出价模型（激活 / 付费）', dim: 'model',
+    cols: [['cost','消耗','wan'],['cost_share','消耗占比','pct'],['activate','激活','int'],['pay','付费','int'],['pay_cost','付费成本','money']],
+    note: '付费模型是新客效率主口径；激活模型样本不足时单独观察。' },
+  { no: '七', title: '人群定向（通投/购机2~4.5k/购机2k以下/旅游出行意向/近7天）', dim: 'target',
+    cols: [['cost','消耗','wan'],['cost_share','消耗占比','pct'],['activate','激活','int'],['cpa','激活成本','money'],['pay','付费','int'],['pay_cost','付费成本','money']],
+    note: '按广告层级全量统计（含测试计划）。' },
+  { no: '八', title: '高峰时段计划对比', dim: 'peak',
+    cols: [['cost','消耗','wan'],['show','展示','int'],['activate','激活','int'],['cpa','激活成本','money'],['pay','付费','int'],['pay_cost','付费成本','money']],
+    note: '高峰时段计划 vs 常规计划，控制变量验证双成本改善。' },
+  { no: '九', title: '素材测试数据分析', dim: 'test',
+    cols: [['cost','消耗','wan'],['cost_share','消耗占比','pct'],['show','展示','int'],['activate','激活','int'],['pay','付费','int'],['pay_cost','付费成本','money']],
+    note: '素材测试计划单独观察，对比整体的新客/付费成本。' },
+];
+
+function wFmt(fmt, v, row, totalCost) {
+  switch (fmt) {
+    case 'wan': return wWan(v);
+    case 'money': return wMoney(v);
+    case 'int': return wInt(v);
+    case 'pct': return wPct(v);
+    case 'cost_share': return wPct(totalCost ? v / totalCost : 0);
+    default: return v ?? '-';
+  }
+}
+function wDelta(cur, prev) {
+  if (!prev) return cur ? '<span class="wk-up">新增</span>' : '<span>—</span>';
+  const r = (cur - prev) / Math.abs(prev);
+  const cls = r >= 0 ? 'wk-up' : 'wk-down';
+  const sign = r >= 0 ? '+' : '';
+  return `<span class="${cls}">${sign}${(r * 100).toFixed(1)}%</span>`;
+}
+
+function renderWeeklySection(sec, payload) {
+  const dim = payload.dimensions[sec.dim];
+  if (!dim) return '';
+  const cur = dim.current || [], prev = dim.previous || [];
+  const prevMap = {};
+  prev.forEach(r => prevMap[r.key] = r);
+  const totalCost = cur.reduce((s, r) => s + (r.cost || 0), 0);
+  // 合并：以本周为主，补上仅有上周的项
+  const keys = [];
+  cur.forEach(r => keys.push(r.key));
+  prev.forEach(r => { if (!keys.includes(r.key)) keys.push(r.key); });
+  const header = sec.cols.map(c => `<th>${c[1]}</th>`).join('') + '<th>消耗环比</th>';
+  const body = keys.map(k => {
+    const c = cur.find(r => r.key === k) || {};
+    const p = prevMap[k] || {};
+    const cells = sec.cols.map(col => `<td>${wFmt(col[2], c[col[0]], c, totalCost)}</td>`).join('');
+    const delta = wDelta(c.cost || 0, p.cost || 0);
+    return `<tr><td><b>${k}</b></td>${cells}<td>${delta}</td></tr>`;
+  }).join('');
+  return `<section class="card wk-section">
+    <div class="card-head"><div class="wk-sec-title"><span class="wk-sec-no">${sec.no}、</span>${sec.title}</div></div>
+    <div class="table-scroll"><table class="data-table wk-table">
+      <thead><tr><th>维度</th>${header}</tr></thead>
+      <tbody>${body || '<tr><td colspan="9" style="text-align:center;color:#9aa3b2;padding:16px">暂无数据</td></tr>'}</tbody>
+    </table></div>
+    <div class="wk-note">${sec.note}</div>
+  </section>`;
+}
+
+function renderWeeklyTop5(payload) {
+  const cur = payload.top5.current || [], prev = payload.top5.previous || [];
+  const prevMap = {};
+  prev.forEach((r, i) => prevMap[r.name] = r);
+  const total = (payload.dimensions.overview.current[0] || {}).cost || 0;
+  const body = cur.map((r, i) => {
+    const share = total ? (r.cost / total * 100).toFixed(1) + '%' : '-';
+    const p = prevMap[r.name];
+    const delta = p ? wDelta(r.cost, p.cost) : '<span class="wk-up">新</span>';
+    return `<tr><td>${i + 1}</td><td><b>${r.name}</b></td><td>${wMoney(r.cost)}</td><td>${share}</td><td>${wInt(r.activate)}</td><td>${wInt(r.pay)}</td><td>${wMoney(r.pay_cost)}</td><td>${delta}</td></tr>`;
+  }).join('');
+  return `<section class="card wk-section">
+    <div class="card-head"><div class="wk-sec-title"><span class="wk-sec-no">十、</span>本周 Top5 素材</div></div>
+    <div class="table-scroll"><table class="data-table wk-table">
+      <thead><tr><th>#</th><th>素材</th><th>消耗</th><th>消耗占比</th><th>激活</th><th>付费</th><th>付费成本</th><th>消耗环比</th></tr></thead>
+      <tbody>${body || '<tr><td colspan="8" style="text-align:center;padding:16px">暂无数据</td></tr>'}</tbody>
+    </table></div>
+    <div class="wk-note">按消耗排序。占全量比例基于本周非商店总消耗。</div>
+  </section>`;
+}
+
+function renderWeekly() {
+  if (!QW) {
+    document.getElementById('weeklySections').innerHTML = '<div class="card" style="padding:30px;color:#d94a4a">未找到 qunar-weekly.js，请先运行 account-hub/tools/aggregate_weekly.py 生成数据</div>';
+    return;
+  }
+  const payload = wState.group === 'shop' ? QW.shop : QW.nonshop;
+  const sections = wState.group === 'shop' ? SHOP_SECTIONS : NON_SECTIONS;
+  const m = QW.meta;
+  document.getElementById('weeklyRange').textContent =
+    `本周 ${m.current.start} ~ ${m.current.end}　vs　上周 ${m.previous.start} ~ ${m.previous.end}　·　数据源：${m.source}`;
+
+  // KPI：本周 vs 上周
+  const curOv = (payload.dimensions.overview.current[0] || {});
+  const prevOv = (payload.dimensions.overview.previous[0] || {});
+  const kpis = [
+    ['本周消耗', wWan(curOv.cost), wDelta(curOv.cost || 0, prevOv.cost || 0) + ' vs 上周'],
+    ['本周激活', wInt(curOv.activate), wDelta(curOv.activate || 0, prevOv.activate || 0) + ' vs 上周'],
+    ['本周下载', wInt(curOv.download), wDelta(curOv.download || 0, prevOv.download || 0) + ' vs 上周'],
+    ['CPA / 付费成本', wMoney(curOv.cpa || curOv.pay_cost), wState.group === 'shop' ? '激活成本' : '付费成本 ' + wMoney(curOv.pay_cost)],
+  ];
+  const kbox = document.getElementById('weeklyKpis');
+  kbox.className = 'kpi-grid';
+  kbox.innerHTML = kpis.map(([l, v, meta]) =>
+    `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}</div><div class="kpi-meta">${meta}</div></div>`).join('');
+
+  let html = sections.map(s => renderWeeklySection(s, payload)).join('');
+  if (wState.group === 'nonshop') html += renderWeeklyTop5(payload);
+  document.getElementById('weeklySections').innerHTML = html;
+}
+
+function initWeekly() {
+  if (!QW) return;
+  document.getElementById('weeklyGroupTabs').addEventListener('click', e => {
+    const b = e.target.closest('.seg');
+    if (!b) return;
+    document.querySelectorAll('#weeklyGroupTabs .seg').forEach(x => x.classList.toggle('active', x === b));
+    wState.group = b.dataset.group;
+    renderWeekly();
+  });
+  document.getElementById('weeklyDownloadBtn').addEventListener('click', () => {
+    const payload = wState.group === 'shop' ? QW.shop : QW.nonshop;
+    const sections = wState.group === 'shop' ? SHOP_SECTIONS : NON_SECTIONS;
+    const lines = [];
+    sections.forEach(sec => {
+      const dim = payload.dimensions[sec.dim];
+      if (!dim) return;
+      lines.push(['板块', sec.title].join(','));
+      lines.push(['维度'].concat(sec.cols.map(c => c[1])).concat(['消耗环比']).join(','));
+      const prevMap = {}; (dim.previous || []).forEach(r => prevMap[r.key] = r);
+      const totalCost = (dim.current || []).reduce((s, r) => s + (r.cost || 0), 0);
+      (dim.current || []).forEach(r => {
+        const cells = sec.cols.map(col => {
+          let v = r[col[0]] ?? '';
+          if (col[2] === 'pct') v = (v * 100).toFixed(2) + '%';
+          if (col[2] === 'cost_share') v = (totalCost ? v / totalCost * 100 : 0).toFixed(2) + '%';
+          return '"' + String(v).replace(/"/g, '""') + '"';
+        });
+        const p = prevMap[r.key];
+        const ratio = p && p.cost ? ((r.cost - p.cost) / Math.abs(p.cost) * 100).toFixed(1) + '%' : '';
+        lines.push(['"' + r.key + '"'].concat(cells).concat([ratio]).join(','));
+      });
+      lines.push('');
+    });
+    const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `去哪儿_${wState.group === 'shop' ? '商店' : '非商店'}周报.csv`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  renderWeekly();
+}
+
 // ---------- 确定性伪随机，保证每次打开数据一致 ----------
 function seededRandom(seed) {
   let s = seed >>> 0;
@@ -516,29 +718,34 @@ function init() {
   mask.addEventListener('click', e => { if (e.target === mask) mask.classList.remove('show'); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') mask.classList.remove('show'); });
 
-  // 导航：日报周报 -> 真实数据页；其它 -> 月维度演示页
+  // 导航：日报周报/周报分析 -> 真实数据页；其它 -> 月维度演示页
   const crumbs = {
     daily: ['日报周报', '去哪儿旅行'],
+    weekly: ['周报分析', '商店 / 非商店'],
     monthly: ['月维度分析', '分月分资源'],
   };
   document.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
       document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
       item.classList.add('active');
-      const page = item.dataset.page === 'daily' ? 'daily' : 'monthly';
+      const dp = item.dataset.page;
+      const page = (dp === 'daily' || dp === 'weekly') ? dp : 'monthly';
       document.getElementById('page-daily').style.display = page === 'daily' ? '' : 'none';
+      document.getElementById('page-weekly').style.display = page === 'weekly' ? '' : 'none';
       document.getElementById('page-monthly').style.display = page === 'monthly' ? '' : 'none';
       const c = crumbs[page];
       if (c) document.getElementById('crumb').innerHTML = c[0] + ' <span class="crumb-sep">/</span> ' + c[1];
       const tag = document.getElementById('dataTag');
-      if (tag) tag.textContent = page === 'daily' ? '去哪儿真实数据' : '示意数据';
+      if (tag) tag.textContent = page === 'monthly' ? '示意数据' : '去哪儿真实数据';
       if (page === 'monthly' && !window.__monthlyReady) { renderChart(); renderTable(); window.__monthlyReady = true; }
     });
   });
 
   // 默认进入日报周报页
   initQunar();
+  initWeekly();
   document.getElementById('page-daily').style.display = '';
+  document.getElementById('page-weekly').style.display = 'none';
   document.getElementById('page-monthly').style.display = 'none';
 }
 
