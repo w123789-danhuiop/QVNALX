@@ -112,6 +112,10 @@
               <button class="seg" data-node="18">18点</button>
               <button class="seg" data-node="21">21点</button>
             </div>
+            <label style="font-size:12px;color:#8a93a2">数据源</label>
+            <select id="hourlySourceSel" class="sel" style="height:32px;padding:0 8px">
+              <option value="live">实时数据（会回溯）</option>
+            </select>
             <button id="hourlyDownloadBtn" class="btn-primary">下载 CSV</button>
           </div>
         </section>
@@ -236,6 +240,7 @@
 <script src="qunar-data.js"></script>
 <script src="qunar-weekly.js"></script>
 <script src="qunar-hourly.js"></script>
+<script src="qunar-hourly-snapshots.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -448,7 +448,8 @@ function initWeekly() {
 
 // ---------- 去哪儿时报 ----------
 const QH = (typeof window !== 'undefined' && window.QUNAR_HOURLY) ? window.QUNAR_HOURLY : null;
-const hState = { node: '12' };
+const QHS = (typeof window !== 'undefined' && window.QUNAR_HOURLY_SNAPSHOTS) ? window.QUNAR_HOURLY_SNAPSHOTS : null;
+const hState = { node: '12', source: 'live' };
 const H_COLS = [
   ['show','曝光量','int'],['download','下载量','int'],['spent','消耗金额','money'],
   ['click','点击量','int'],['download_rate','下载率','pct'],['download_cost','下载成本','money'],
@@ -474,14 +475,28 @@ function hBlock2(title, headers, rowsHtml) {
 }
 function renderHourly() {
   const box = document.getElementById('hourlySections');
-  if (!QH) { box.innerHTML = '<div class="card" style="padding:30px;color:#d94a4a">未找到 qunar-hourly.js，请先运行 aggregate_hourly.py</div>'; return; }
   const node = hState.node;
-  const nd = QH.nodes[node] || QH.nodes['12'];
-  const m = QH.meta;
+  if (!QH && !QHS) { box.innerHTML = '<div class="card" style="padding:30px;color:#d94a4a">未找到时报数据文件，请先运行 aggregate_hourly.py</div>'; return; }
+  let m, nd, snapNote = '';
+  let snap = null;
+  if (hState.source && hState.source !== 'live' && QHS) {
+    const [d, n] = hState.source.split('|');
+    snap = (((QHS.snapshots || {})[d] || {})[n]) || null;
+  }
+  if (snap) {
+    m = { date: snap.date, previous_date: snap.previous_date, latest_hour: snap.latest_hour };
+    nd = { label: snap.label, overall: snap.overall || {}, bids: snap.bids || {} };
+    snapNote = ` · 实时快照（${(snap.captured_at || '').replace('T',' ')} 捕获）`;
+  } else {
+    if (!QH) { box.innerHTML = '<div class="card" style="padding:30px;color:#d94a4a">未找到 qunar-hourly.js</div>'; return; }
+    m = QH.meta;
+    nd = QH.nodes[node] || QH.nodes['12'];
+  }
+  if (!nd || !nd.overall) { box.innerHTML = `<div class="card" style="padding:30px;color:#9aa3b2">暂无 ${node} 点数据</div>`; return; }
   const label = nd.label || `${node}点`;
   const reachNote = nd.fallback ? ' <span style="font-size:11px;color:#b26a00">（该节点未到，展示最近已达节点累计）</span>' : '';
   document.getElementById('hourlyRange').textContent =
-    `去哪儿旅行 · vivo分时数据 · ${label} · 今日 ${m.date} vs 昨日 ${m.previous_date} · 最新整点 ${m.latest_hour}:00${reachNote}`;
+    `去哪儿旅行 · vivo分时数据 · ${label} · 今日 ${m.date} vs 昨日 ${m.previous_date} · 最新整点 ${m.latest_hour ?? '--'}:00${reachNote}${snapNote}`;
 
   const metricHead = ['日期','时间','方向', ...H_COLS.map(c => c[1])];
   let h1 = '';
@@ -514,8 +529,25 @@ function renderHourly() {
   });
   box.innerHTML = html;
 }
+function fillHourlySources() {
+  const sel = document.getElementById('hourlySourceSel');
+  if (!sel) return;
+  const snaps = (QHS && QHS.snapshots) || {};
+  const dates = Object.keys(snaps).sort().reverse();
+  let opts = '<option value="live">实时数据（会回溯）</option>';
+  dates.forEach(d => {
+    Object.keys(snaps[d]).sort((a,b)=>Number(a)-Number(b)).forEach(n => {
+      const t = (snaps[d][n].captured_at || '').replace('T',' ');
+      opts += `<option value="${d}|${n}">快照 ${d} ${n}点（${t}）</option>`;
+    });
+  });
+  sel.innerHTML = opts;
+  sel.value = [...sel.options].some(o => o.value === hState.source) ? hState.source : 'live';
+  hState.source = sel.value;
+}
 function initHourly() {
-  if (!QH) return;
+  if (!QH && !QHS) return;
+  fillHourlySources();
   document.getElementById('hourlyNodeTabs').addEventListener('click', e => {
     const b = e.target.closest('.seg');
     if (!b) return;
@@ -523,18 +555,31 @@ function initHourly() {
     hState.node = b.dataset.node;
     renderHourly();
   });
+  const srcSel = document.getElementById('hourlySourceSel');
+  if (srcSel) srcSel.addEventListener('change', e => { hState.source = e.target.value; renderHourly(); });
   document.getElementById('hourlyDownloadBtn').addEventListener('click', () => {
-    const nd = QH.nodes[hState.node] || {};
+    let date, prevDate, overall, bids;
+    if (hState.source && hState.source !== 'live' && QHS) {
+      const [d,n] = hState.source.split('|');
+      const snap = ((QHS.snapshots||{})[d]||{})[n];
+      if (!snap) { alert('该日期未保存此刻快照'); return; }
+      date = snap.date; prevDate = snap.previous_date; overall = snap.overall||{}; bids = snap.bids||{};
+    } else {
+      if (!QH) return;
+      const nd = QH.nodes[hState.node] || {};
+      date = QH.meta.date; prevDate = QH.meta.previous_date;
+      overall = nd.overall||{}; bids = nd.bids||{};
+    }
     const lines = [['方向','日期','时间','出价', ...H_COLS.map(c=>c[1])].join(',')];
     for (const key of ['商店','非商店']) {
-      const it = (nd.overall||{})[key] || {};
-      [['今日',QH.meta.date,it.current],['昨日',QH.meta.previous_date,it.previous]].forEach(([tag,d,data])=>{
+      const it = overall[key] || {};
+      [['今日',date,it.current],['昨日',prevDate,it.previous]].forEach(([tag,d,data])=>{
         lines.push([key,d,hState.node,'',...H_COLS.map(c=>data?(data[c[0]]??''):'')].join(','));
       });
     }
     for (const key of ['商店（新老客）','商店（新客）','非商店']) {
-      for (const [b,it] of Object.entries((nd.bids||{})[key]||{})) {
-        [['今日',QH.meta.date,it.current],['昨日',QH.meta.previous_date,it.previous]].forEach(([tag,d,data])=>{
+      for (const [b,it] of Object.entries(bids[key]||{})) {
+        [['今日',date,it.current],['昨日',prevDate,it.previous]].forEach(([tag,d,data])=>{
           lines.push([key,d,hState.node,b,...H_COLS.map(c=>data?(data[c[0]]??''):'')].join(','));
         });
       }
@@ -542,7 +587,7 @@ function initHourly() {
     const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `去哪儿_时报_${hState.node}点_${QH.meta.date}.csv`;
+    a.download = `去哪儿_时报_${hState.node}点_${date}${hState.source !== 'live' ? '_快照' : ''}.csv`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
