@@ -210,7 +210,12 @@ function initQunar() {
 
 // ==================== 去哪儿周报分析（真实数据）====================
 const QW = (typeof window !== 'undefined' && window.QUNAR_WEEKLY) ? window.QUNAR_WEEKLY : null;
-const wState = { group: 'shop' };
+const wState = { group: 'shop', week: 0 };
+function curWeek() {
+  if (!QW) return null;
+  const weeks = QW.weeks || [];
+  return weeks[wState.week] || weeks[0] || null;
+}
 const nfW = new Intl.NumberFormat('zh-CN');
 const wInt = v => nfW.format(Math.round(v || 0));
 const wMoney = v => '¥' + nfW.format(Math.round(v || 0));
@@ -342,9 +347,14 @@ function renderWeekly() {
     document.getElementById('weeklySections').innerHTML = '<div class="card" style="padding:30px;color:#d94a4a">未找到 qunar-weekly.js，请先运行 account-hub/tools/aggregate_weekly.py 生成数据</div>';
     return;
   }
-  const payload = wState.group === 'shop' ? QW.shop : QW.nonshop;
+  const wk = curWeek();
+  if (!wk) {
+    document.getElementById('weeklySections').innerHTML = '<div class="card" style="padding:30px;color:#d94a4a">未找到周报数据</div>';
+    return;
+  }
+  const payload = wState.group === 'shop' ? wk.shop : wk.nonshop;
   const sections = wState.group === 'shop' ? SHOP_SECTIONS : NON_SECTIONS;
-  const m = QW.meta;
+  const m = wk.meta;
   document.getElementById('weeklyRange').textContent =
     `本周 ${m.current.start} ~ ${m.current.end}　vs　上周 ${m.previous.start} ~ ${m.previous.end}　·　数据源：${m.source}`;
 
@@ -362,13 +372,38 @@ function renderWeekly() {
   kbox.innerHTML = kpis.map(([l, v, meta]) =>
     `<div class="kpi"><div class="kpi-label">${l}</div><div class="kpi-value">${v}</div><div class="kpi-meta">${meta}</div></div>`).join('');
 
-  let html = sections.map(s => renderWeeklySection(s, payload)).join('');
+  // 客户返数四维度
+  const ret = payload.retail || {}, rc = ret.current || {}, rp = ret.previous || {};
+  const hasRet = (rc.cost || 0) > 0 || (rc.ret_act || 0) > 0;
+  const retItems = [['ret_act','返数激活数','int'],['ret_act_cost','返数激活成本','money'],['new_cust','当日新客量','int'],['new_cust_cost','当日新客成本','money']];
+  let retHtml = `<section class="card wk-section"><div class="card-head"><div class="wk-sec-title">客户返数核心指标${hasRet ? '' : ' <span style="font-size:11px;color:#b26a00">（本周暂无返数，待客户周日更新）</span>'}</div></div>`;
+  retHtml += '<div class="table-scroll"><table class="data-table wk-table"><thead><tr><th>指标</th><th>本周</th><th>上周</th><th>环比</th></tr></thead><tbody>';
+  retItems.forEach(([k, label, fmt]) => {
+    const cv = rc[k] ?? 0, pv = rp[k] ?? 0;
+    const showV = hasRet ? (fmt === 'money' ? wMoney(cv) : wInt(cv)) : '—';
+    const showP = (pv || 0) > 0 ? (fmt === 'money' ? wMoney(pv) : wInt(pv)) : '—';
+    const delta = (hasRet && pv) ? wDelta(cv, pv) : '—';
+    retHtml += `<tr><td>${label}</td><td>${showV}</td><td>${showP}</td><td>${delta}</td></tr>`;
+  });
+  retHtml += '</tbody></table></div></section>';
+
+  let html = retHtml + sections.map(s => renderWeeklySection(s, payload)).join('');
   if (wState.group === 'nonshop') html += renderWeeklyTop5(payload);
   document.getElementById('weeklySections').innerHTML = html;
 }
 
 function initWeekly() {
   if (!QW) return;
+  // 周次下拉：由近到远
+  const sel = document.getElementById('weeklyWeekSelect');
+  if (sel && QW.weeks) {
+    sel.innerHTML = QW.weeks.map((w, i) => {
+      const m = w.meta;
+      const label = `${m.current.start} ~ ${m.current.end}（对比 ${m.previous.start} ~ ${m.previous.end}）`;
+      return `<option value="${i}">${i === 0 ? '最新 · ' : ''}${label}</option>`;
+    }).join('');
+    sel.addEventListener('change', () => { wState.week = parseInt(sel.value, 10) || 0; renderWeekly(); });
+  }
   document.getElementById('weeklyGroupTabs').addEventListener('click', e => {
     const b = e.target.closest('.seg');
     if (!b) return;
@@ -377,7 +412,8 @@ function initWeekly() {
     renderWeekly();
   });
   document.getElementById('weeklyDownloadBtn').addEventListener('click', () => {
-    const payload = wState.group === 'shop' ? QW.shop : QW.nonshop;
+    const wk = curWeek();
+    const payload = wState.group === 'shop' ? wk.shop : wk.nonshop;
     const sections = wState.group === 'shop' ? SHOP_SECTIONS : NON_SECTIONS;
     const lines = [];
     sections.forEach(sec => {

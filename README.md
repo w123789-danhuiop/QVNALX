@@ -3,7 +3,7 @@
 左侧导航中：
 
 - **日报周报（默认页）**：去哪儿旅行**真实数据**的「商店日报 / 非商店日报」
-- **周报分析**：真实数据的「商店版块（6项）/ 非商店版块（10项）」，两周对比
+- **周报分析**：真实数据的「商店版块（6项）/ 非商店版块（10项）」，两周对比，可按周切换（最近12周）+ 客户返数四维度
 - **月维度分析**：按同事截图复刻的界面演示（示意数据）
 
 ## 日报数据说明
@@ -27,7 +27,11 @@
 
 每板块展示本周/上周消耗与各效率指标 + 消耗环比，可下载全部 CSV。维度由计划名关键词解析（客户返数来自转化 sheet，客户更新 Excel 后重跑脚本即可刷新）。
 
-默认区间：本周 2026-11-30~12-06 vs 上周 11-23~11-29。改区间见下方脚本参数。
+**周次切换**：页面右上角「统计周次」下拉可选最近 12 个完整周，每周自动对比上一周。
+
+**客户返数四维度**：页面顶部「客户返数核心指标」展示返数激活数、返数激活成本、当日新客量、当日新客成本（本周/上周/环比）。客户返数由客户每周日更新，未更新的周会标记「待客户周日更新」。注意：非商店返数在源表中目前仅更新到 2026-07-31，之后日期返数列为空，属正常滞后。
+
+默认展示最近完整周 2026-11-30~12-06 vs 11-23~11-29。
 
 ## 本地打开
 
@@ -46,9 +50,11 @@ python -m http.server 8766
 
 - `index.html` — 页面结构
 - `styles.css` — 样式
-- `app.js` — 月维度演示数据 + 去哪儿日报渲染/交互
+- `app.js` — 月维度演示数据 + 去哪儿日报/周报渲染/交互
 - `qunar-data.js` — 去哪儿日报数据（`window.QUNAR_DAILY`，由生成脚本产出）
 - `qunar_daily.json` — 同上的 JSON 版本，便于其它程序读取
+- `qunar-weekly.js` — 去哪儿周报数据，含最近12周（`window.QUNAR_WEEKLY`）
+- `qunar_weekly.json` — 同上的 JSON 版本
 
 ## 数据更新
 
@@ -56,14 +62,17 @@ python -m http.server 8766
 
 ```bash
 cd ../account-hub
-python tools/aggregate_qunar.py
-# 生成 data/qunar_daily.json
+python tools/aggregate_qunar.py      # 日报 -> data/qunar_daily.json
+python tools/aggregate_weekly.py     # 周报 -> data/qunar_weekly.json（12周）+ base
 ```
 
 然后把新数据同步到本目录（静态站用内联 JS）：
 
 ```bash
 python -c "import json;d=json.load(open('../account-hub/data/qunar_daily.json',encoding='utf-8'));open('qunar-data.js','w',encoding='utf-8').write('window.QUNAR_DAILY='+json.dumps(d,ensure_ascii=False)+';')"
+python -c "import json;d=json.load(open('../account-hub/data/qunar_weekly.json',encoding='utf-8'));open('qunar-weekly.js','w',encoding='utf-8').write('window.QUNAR_WEEKLY='+json.dumps(d,ensure_ascii=False)+';')"
 ```
+
+> 任意日期区间（本地账户中台 8765 支持）：`GET /api/qunar/weekly/custom?current=2026-11-30:2026-12-06&previous=2026-11-23:2026-11-29`，基于 `qunar_weekly_base.json` 实时聚合。静态站因无后端，只能按预生成的 12 周切换。
 
 > 注意：数据文件不含任何账号凭证；VIVO/荣耀凭证始终只留在各自的授权脚本内。
