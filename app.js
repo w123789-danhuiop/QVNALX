@@ -449,6 +449,7 @@ function initWeekly() {
 // ---------- 去哪儿时报 ----------
 const QH = (typeof window !== 'undefined' && window.QUNAR_HOURLY) ? window.QUNAR_HOURLY : null;
 const QHS = (typeof window !== 'undefined' && window.QUNAR_HOURLY_SNAPSHOTS) ? window.QUNAR_HOURLY_SNAPSHOTS : null;
+const QB = (typeof window !== 'undefined' && window.QUNAR_BALANCE) ? window.QUNAR_BALANCE : null;
 const hState = { node: '12', source: 'live' };
 const H_COLS = [
   ['show','曝光量','int'],['download','下载量','int'],['spent','消耗金额','money'],
@@ -592,6 +593,53 @@ function initHourly() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   renderHourly();
+}
+
+// ---------- 去哪儿账户余额监控 ----------
+function bDaysHtml(d) {
+  if (d === null || d === undefined) return '—';
+  const color = d < 7 ? '#d92b2b' : (d < 15 ? '#c9801a' : '#1a9c5b');
+  const tag = d < 7 ? ' 🔴' : (d < 15 ? ' 🟡' : '');
+  return `<span style="color:${color};font-weight:600">${d} 天${tag}</span>`;
+}
+function initBalance() {
+  const box = document.getElementById('balanceSections');
+  const sumBox = document.getElementById('balanceSummary');
+  if (!QB || !QB.available) {
+    box.innerHTML = '<div class="card" style="padding:30px;color:#9aa3b2">余额数据未就绪，请先运行 aggregate_balance.py</div>';
+    return;
+  }
+  const m = QB.meta || {};
+  document.getElementById('balanceMeta').textContent =
+    `账户范围：${m.account_scope || '去哪儿账户'} · 消耗窗口：${m.window || '-'} · 阈值 严重<${m.critical_days ?? 7}天 / 提示<${m.warn_days ?? 15}天 · 更新 ${m.generated_at || ''}`;
+  const s = QB.summary || {};
+  const kpis = [
+    ['账户余额合计', '¥' + wMoney(s.total_balance || 0), `${s.account_count || 0} 个账户`],
+    ['近7日日均消耗合计', '¥' + wMoney(s.total_avg7 || 0), m.window || ''],
+    ['严重告警', String(s.high || 0), '可用 < ' + (m.critical_days ?? 7) + ' 天'],
+    ['提示告警', String(s.medium || 0), '可用 < ' + (m.warn_days ?? 15) + ' 天'],
+  ];
+  sumBox.innerHTML = kpis.map(([l, v, mt]) =>
+    `<section class="card wk-kpi-card" style="flex:1;min-width:150px"><div class="card-head"><div class="wk-sec-title">${l}</div></div>
+     <div style="padding:0 18px 16px"><div class="wk-kpi-val">${v}</div><div class="wk-kpi-sub">${mt}</div></div></section>`).join('');
+
+  const heads = ['账户', '业务方向', '账户余额', '近7日日均消耗', '预计可用天数', '状态', '资金快照'];
+  const rows = (QB.accounts || []).map(a => {
+    const lvl = a.level === 'high' ? '严重' : (a.level === 'medium' ? '提示' : '正常');
+    const color = a.level === 'high' ? '#d92b2b' : (a.level === 'medium' ? '#c9801a' : '#1a9c5b');
+    return `<tr>
+      <td><b>${a.name}</b></td><td>${a.label || ''}</td>
+      <td>¥${wMoney(a.balance || 0)}</td><td>¥${wMoney(a.avg7 || 0)}</td>
+      <td>${bDaysHtml(a.days)}</td><td><span style="color:${color};font-weight:600">${lvl}</span></td>
+      <td>${a.snapshot || '-'}</td>
+    </tr>`;
+  }).join('');
+  const html = `<section class="card wk-section"><div class="card-head"><div class="wk-sec-title">去哪儿账户余额与可用天数</div></div>
+    <div class="table-scroll"><table class="data-table wk-table">
+      <thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+      <tbody>${rows || `<tr><td colspan="${heads.length}" style="text-align:center;padding:16px;color:#9aa3b2">暂无数据</td></tr>`}</tbody>
+    </table></div></section>`;
+  box.innerHTML = html;
 }
 
 // ---------- 确定性伪随机，保证每次打开数据一致 ----------
@@ -907,9 +955,10 @@ function init() {
     daily: ['日报周报', '去哪儿旅行'],
     weekly: ['周报分析', '商店 / 非商店'],
     hourly: ['实时看板', '去哪儿时报'],
+    balance: ['实时看板', '账户余额监控'],
     monthly: ['月维度分析', '分月分资源'],
   };
-  const PAGES = ['daily', 'weekly', 'hourly', 'monthly'];
+  const PAGES = ['daily', 'weekly', 'hourly', 'balance', 'monthly'];
   document.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
       document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
@@ -924,6 +973,7 @@ function init() {
       if (c) document.getElementById('crumb').innerHTML = c[0] + ' <span class="crumb-sep">/</span> ' + c[1];
       const tag = document.getElementById('dataTag');
       if (tag) tag.textContent = page === 'monthly' ? '示意数据' : '去哪儿真实数据';
+      if (page === 'balance') initBalance();
       if (page === 'monthly' && !window.__monthlyReady) { renderChart(); renderTable(); window.__monthlyReady = true; }
     });
   });

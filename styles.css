@@ -173,6 +173,10 @@ body {
 .wk-table th { padding: 8px 10px; }
 .wk-up { color: var(--danger); }
 .wk-down { color: var(--success); }
+.wk-kpi { display: flex; gap: 12px; flex-wrap: wrap; }
+.wk-kpi-card { flex: 1; min-width: 150px; }
+.wk-kpi-val { font-size: 22px; font-weight: 600; color: var(--foreground); padding-top: 2px; }
+.wk-kpi-sub { font-size: 11px; color: var(--muted-foreground); margin-top: 4px; }
 .wk-note { font-size: 11px; color: var(--muted-foreground); padding: 8px 16px; border-top: 1px solid var(--line); }
 .wk-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 

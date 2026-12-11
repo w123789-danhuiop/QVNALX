@@ -35,6 +35,7 @@
         <div class="nav-item" data-page="realtime">实时看板</div>
         <div class="nav-subgroup">
           <div class="nav-item nav-sub" data-page="hourly">去哪儿时报</div>
+          <div class="nav-item nav-sub" data-page="balance">账户余额监控</div>
         </div>
       </div>
 
@@ -120,6 +121,18 @@
           </div>
         </section>
         <div id="hourlySections"></div>
+      </section>
+
+      <!-- ============ 余额监控页 ============ -->
+      <section class="page" id="page-balance" style="display:none">
+        <section class="card weekly-filter-card">
+          <div class="card-head">
+            <div class="card-title">去哪儿旅行 · 账户余额监控</div>
+            <div class="card-sub" id="balanceMeta">—</div>
+          </div>
+        </section>
+        <div id="balanceSummary" class="wk-kpi" style="margin-bottom:14px"></div>
+        <div id="balanceSections"></div>
       </section>
 
       <!-- ============ 去哪儿日报页 ============ -->
@@ -241,6 +254,7 @@
 <script src="qunar-weekly.js"></script>
 <script src="qunar-hourly.js"></script>
 <script src="qunar-hourly-snapshots.js"></script>
+<script src="qunar-balance.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
