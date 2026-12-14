@@ -496,8 +496,9 @@ function renderHourly() {
   if (!nd || !nd.overall) { box.innerHTML = `<div class="card" style="padding:30px;color:#9aa3b2">暂无 ${node} 点数据</div>`; return; }
   const label = nd.label || `${node}点`;
   const reachNote = nd.fallback ? ' <span style="font-size:11px;color:#b26a00">（该节点未到，展示最近已达节点累计）</span>' : '';
+  const prevSrc = !snap && nd.previous_source ? ` · 昨日数据：${nd.previous_source}` : '';
   document.getElementById('hourlyRange').textContent =
-    `去哪儿旅行 · vivo分时数据 · ${label} · 今日 ${m.date} vs 昨日 ${m.previous_date} · 最新整点 ${m.latest_hour ?? '--'}:00${reachNote}${snapNote}`;
+    `去哪儿旅行 · vivo分时数据 · ${label} · 今日 ${m.date} vs 昨日 ${m.previous_date} · 最新整点 ${m.latest_hour ?? '--'}:00${reachNote}${snapNote}${prevSrc}`;
 
   const metricHead = ['日期','时间','方向', ...H_COLS.map(c => c[1])];
   let h1 = '';
