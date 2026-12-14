@@ -210,6 +210,7 @@ function initQunar() {
 
 // ==================== 去哪儿周报分析（真实数据）====================
 const QW = (typeof window !== 'undefined' && window.QUNAR_WEEKLY) ? window.QUNAR_WEEKLY : null;
+const QWRD = (typeof window !== 'undefined' && window.QUNAR_WEEKLY_RETURN_DIMS) ? window.QUNAR_WEEKLY_RETURN_DIMS : null;
 const wState = { group: 'shop', week: 0 };
 function curWeek() {
   if (!QW) return null;
@@ -342,6 +343,57 @@ function renderWeeklyTop5(payload) {
   </section>`;
 }
 
+// 各维度结合返数的对比大表
+function renderWeeklyRetDims(g) {
+  if (!QWRD || !QWRD[g]) return '';
+  const isShop = g === 'shop';
+  const cols = isShop
+    ? [['cost','消耗','wan'],['ra','返数激活量','int'],['__cpa','返数激活成本','money'],
+       ['t0','当日新客量','int'],['__t0cac','当日cac','money'],['total','总新客量','int'],
+       ['__tcac','总cac','money'],['activate','账户激活量','int'],['__actcost','账户激活成本','money'],
+       ['pay','账户付费量','int'],['__paycost','账户付费成本','money']]
+    : [['cost','消耗','wan'],['ra','返数激活量','int'],['__cpa','返数激活成本','money'],
+       ['t0','当日新客量','int'],['__t0cac','当日新客成本','money'],['activate','账户激活量','int'],
+       ['__actcost','账户激活成本','money'],['pay','账户付费量','int'],['__paycost','账户付费成本','money']];
+  const derive = (v) => {
+    const o = Object.assign({}, v || {}); const c = o.cost || 0;
+    o.__cpa = o.ra ? c / o.ra : 0; o.__t0cac = o.t0 ? c / o.t0 : 0;
+    o.__tcac = o.total ? c / o.total : 0; o.__actcost = o.activate ? c / o.activate : 0;
+    o.__paycost = o.pay ? c / o.pay : 0; return o;
+  };
+  const fmtCell = (t, v) => {
+    v = v || 0;
+    if (t === 'wan') return wWan(v);
+    if (t === 'money') return v ? '¥' + nfW.format(Math.round(v)) : '-';
+    return v ? wInt(v) : '-';
+  };
+  const head = '<th>维度</th><th>周期</th>' + cols.map(c=>`<th>${c[1]}</th>`).join('');
+  let body = '';
+  Object.keys(QWRD[g]).forEach(dim => {
+    const tbl = QWRD[g][dim];
+    if (!tbl.rows || !tbl.rows.length) return;
+    body += `<tr><td colspan="${cols.length+2}" style="background:#d9e2f3;color:#1f3864;font-weight:700;text-align:left">【${tbl.title || dim}】</td></tr>`;
+    tbl.rows.forEach(item => {
+      const cur = derive(item.cur), prev = derive(item.prev);
+      [['本周',cur,'',false],['上周',prev,'',false],['环比',null,'',true]].forEach(([lbl, src, , isDelta]) => {
+        let cells;
+        if (isDelta) {
+          cells = cols.map(([k]) => {
+            const cp = derive(item.cur)[k] || 0, pp = derive(item.prev)[k] || 0;
+            return pp ? wDelta(cp, pp) : (cp ? '<span class="wk-up">新增</span>' : '—');
+          }).join('');
+        } else {
+          cells = cols.map(([k,,t])=>`<td>${fmtCell(t, src[k])}</td>`).join('');
+        }
+        body += `<tr><td>${isDelta?'':(item.key)}</td><td>${lbl}</td>${cells}</tr>`;
+      });
+    });
+  });
+  return `<section class="card wk-section"><div class="card-head"><div class="wk-sec-title">各维度结合返数分析（本周 / 上周 / 环比）</div></div>`+
+    `<div class="table-scroll"><table class="data-table wk-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`+
+    `<div class="wk-note">返数激活成本=消耗/返数激活；当日cac(当日新客成本)=消耗/当日新客；总cac=消耗/总新客（分母为该维度当周消耗）。商店返数来自「商店分计划转化数据」，非商店来自「非商-后端转化」。</div></section>`;
+}
+
 function renderWeekly() {
   if (!QW) {
     document.getElementById('weeklySections').innerHTML = '<div class="card" style="padding:30px;color:#d94a4a">未找到 qunar-weekly.js，请先运行 account-hub/tools/aggregate_weekly.py 生成数据</div>';
@@ -387,7 +439,7 @@ function renderWeekly() {
   });
   retHtml += '</tbody></table></div></section>';
 
-  let html = retHtml + sections.map(s => renderWeeklySection(s, payload)).join('');
+  let html = retHtml + renderWeeklyRetDims(wState.group) + sections.map(s => renderWeeklySection(s, payload)).join('');
   if (wState.group === 'nonshop') html += renderWeeklyTop5(payload);
   document.getElementById('weeklySections').innerHTML = html;
 }
