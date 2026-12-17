@@ -150,6 +150,7 @@ body {
 /* ---------- 去哪儿日报页 ---------- */
 .daily-filter-card { margin-bottom: 0; }
 .daily-toolbar { display: flex; align-items: center; gap: 12px; padding: 12px 18px; flex-wrap: wrap; }
+.date-ctl { border: 1px solid #d7dce5; border-radius: 5px; padding: 7px 10px; background: #fff; color: var(--ink); font-size: 12.5px; outline: none; cursor: pointer; }
 .seg-tabs { display: inline-flex; background: #eef1f6; border-radius: 6px; padding: 3px; }
 .seg { border: 0; background: transparent; padding: 7px 16px; border-radius: 4px; cursor: pointer; font-size: 12.5px; color: #6b7280; }
 .seg.active { background: #fff; color: var(--primary); font-weight: 600; box-shadow: 0 1px 3px rgba(20,30,60,.12); }

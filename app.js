@@ -2,7 +2,7 @@
 
 // ---------- 去哪儿日报（真实数据，来自 qunar-data.js）----------
 const QD = (typeof window !== 'undefined' && window.QUNAR_DAILY) ? window.QUNAR_DAILY : null;
-const qState = { group: '商店', month: 'all', slot: '全部' };
+const qState = { group: '商店', month: 'all', day: 'all', slot: '全部' };
 
 const Q_COLS = [
   { key: 'date', label: '日期', type: 'text' },
@@ -45,7 +45,9 @@ function qBuildRows() {
   if (!QD) return [];
   const sel = QD.daily.filter(r =>
     r.group === qState.group &&
-    (qState.month === 'all' || String(r.date).startsWith(qState.month)));
+    (qState.day && qState.day !== 'all'
+      ? String(r.date).slice(0, 10) === qState.day
+      : (qState.month === 'all' || String(r.date).startsWith(qState.month))));
   const byDate = {};
   sel.forEach(r => {
     if (qState.slot !== '全部' && r.slot !== qState.slot) return;
@@ -103,7 +105,8 @@ function renderQunarTable() {
           return `<td>${qFmt(c, r)}</td>`;
         }).join('') + '</tr>').join('')
     : `<tr><td colspan="${Q_COLS.length}" style="text-align:center;color:#9aa3b2;padding:24px">没有匹配的日报数据</td></tr>`;
-  document.getElementById('qunarRowCount').textContent = `共 ${rows.length} 行 · ${qState.group} · ${qState.month} · ${qState.slot}`;
+  const scopeLabel = qState.day && qState.day !== 'all' ? qState.day : qState.month;
+  document.getElementById('qunarRowCount').textContent = `共 ${rows.length} 行 · ${qState.group} · ${scopeLabel} · ${qState.slot}`;
   document.getElementById('qunarTableTitle').textContent = `${qState.group}日报明细`;
 }
 
@@ -152,7 +155,8 @@ function renderQunarChart() {
   pts.forEach(p => { svg += `<circle cx="${p[0]}" cy="${p[1]}" r="2.6" fill="#e88a1a"/>`; });
   svg += '</svg>';
   el.innerHTML = svg;
-  document.getElementById('qunarChartSub').textContent = `${qState.group} · 按日消耗（柱）/ 激活（线） · ${rows.length} 天`;
+  const scopeText = qState.day && qState.day !== 'all' ? ` · ${qState.day}` : '';
+  document.getElementById('qunarChartSub').textContent = `${qState.group}${scopeText} · 按日消耗（柱）/ 激活（线） · ${rows.length} 天`;
 }
 
 function renderQunarAll() {
@@ -163,8 +167,10 @@ function renderQunarAll() {
   renderQunarKpis();
   renderQunarChart();
   renderQunarTable();
+  const filled = (QD.meta && QD.meta.vivo_filled_dates) || [];
+  const fillNote = filled.length ? ` · VIVO补数: ${filled.slice(-3).join(', ')}（付费J为0）` : '';
   document.getElementById('qunarDataSource').textContent =
-    `${QD.meta ? QD.meta.date_min + ' ~ ' + QD.meta.date_max : ''} · ${QD.meta ? QD.meta.total_rows : 0} 行原始数据`;
+    `${QD.meta ? QD.meta.date_min + ' ~ ' + QD.meta.date_max : ''} · ${QD.meta ? QD.meta.total_rows : 0} 行原始数据${fillNote}`;
 }
 
 function initQunar() {
@@ -172,6 +178,11 @@ function initQunar() {
   const mSel = document.getElementById('qunarMonth');
   mSel.innerHTML = '<option value="all">全部月份</option>' + qMonths().map(m => `<option value="${m}">${m}</option>`).join('');
   mSel.value = 'all';
+  const dayInput = document.getElementById('qunarDay');
+  if (dayInput && QD && QD.meta) {
+    if (QD.meta.date_min) dayInput.min = QD.meta.date_min;
+    if (QD.meta.date_max) dayInput.max = QD.meta.date_max;
+  }
   const sSel = document.getElementById('qunarSlot');
   const fillSlots = () => {
     const slots = qSlots(qState.group);
@@ -188,7 +199,15 @@ function initQunar() {
     fillSlots();
     renderQunarAll();
   });
-  mSel.addEventListener('change', e => { qState.month = e.target.value; renderQunarAll(); });
+  mSel.addEventListener('change', e => {
+    qState.month = e.target.value;
+    if (qState.day && qState.day !== 'all') { qState.day = 'all'; dayInput.value = ''; }
+    renderQunarAll();
+  });
+  dayInput.addEventListener('change', e => { qState.day = e.target.value || 'all'; renderQunarAll(); });
+  document.getElementById('qunarDayClear').addEventListener('click', () => {
+    qState.day = 'all'; dayInput.value = ''; renderQunarAll();
+  });
   sSel.addEventListener('change', e => { qState.slot = e.target.value; renderQunarAll(); });
   document.getElementById('qunarDownloadBtn').addEventListener('click', () => {
     const rows = qBuildRows();
@@ -201,7 +220,8 @@ function initQunar() {
     const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `去哪儿_${qState.group}日报_${qState.month}.csv`;
+    const scopeName = qState.day && qState.day !== 'all' ? qState.day : qState.month;
+    a.download = `去哪儿_${qState.group}日报_${scopeName}.csv`;
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
