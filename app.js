@@ -1141,9 +1141,9 @@ function init() {
   const crumbs = {
     daily: ['日报周报', '去哪儿旅行'],
     weekly: ['周报分析', '商店 / 非商店'],
-    hourly: ['实时看板', '去哪儿时报'],
-    balance: ['实时看板', '账户余额监控'],
-    bid: ['实时看板', '出价版位'],
+    hourly: ['去哪儿数据', '去哪儿时报'],
+    balance: ['去哪儿数据', '账户余额监控'],
+    bid: ['去哪儿数据', '出价版位'],
     monthly: ['月维度分析', '分月分资源'],
   };
   const PAGES = ['daily', 'weekly', 'hourly', 'balance', 'bid', 'monthly'];
