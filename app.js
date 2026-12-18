@@ -967,7 +967,7 @@ function renderChart() {
 
 // ---------- 出价版位（真实数据，来自 qunar-plan-bid.js）----------
 const QBID = (typeof window !== 'undefined' && window.QUNAR_PLAN_BID) ? window.QUNAR_PLAN_BID : null;
-const bidState = { account: 'all', slot: '全部', bid: '全部', search: '' };
+const bidState = { account: 'all', slot: '全部', bid: '全部', status: 'all', search: '' };
 const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 function bidFillSelect(id, values, current, allLabel) {
@@ -987,6 +987,7 @@ function bidRowsFiltered() {
     (bidState.account === 'all' || r.account === bidState.account) &&
     (bidState.slot === '全部' || r.slot === bidState.slot) &&
     (bidState.bid === '全部' || r.bid === bidState.bid) &&
+    (bidState.status === 'all' || (bidState.status === 'active' ? r.active === 1 : r.active !== 1)) &&
     (!kw || String(r.plan || '').toLowerCase().includes(kw) || String(r.campaign_id || '').includes(kw))
   );
 }
@@ -1041,7 +1042,7 @@ function renderBid() {
   document.querySelector('#bidTable thead tr').innerHTML = '<th>账户</th><th>版位</th><th>出价方式</th><th>出价金额</th><th>状态</th><th>日预算</th><th>计划名</th><th>计划ID</th>';
   document.getElementById('bidRowCount').textContent = rows.length + ' 条';
   document.querySelector('#bidTable tbody').innerHTML = rows.length
-    ? rows.map(r => `<tr>
+    ? rows.map(r => `<tr${r.active === 0 ? ' style="color:#9aa3b2"' : ''}>
         <td>${esc(r.account)}</td><td>${esc(r.slot)}</td><td>${esc(r.bid)}</td>
         <td style="color:#c0392b;font-weight:600">${r.bid_amount ? wBidMoney(r.bid_amount) : '-'}</td>
         <td>${esc(r.status)}</td><td>${r.daily_budget ? wMoney(r.daily_budget) : '-'}</td>
@@ -1073,6 +1074,7 @@ function initBid() {
   }));
   document.getElementById('bidSlot').addEventListener('change', e => { bidState.slot = e.target.value; renderBid(); });
   document.getElementById('bidType').addEventListener('change', e => { bidState.bid = e.target.value; renderBid(); });
+  document.getElementById('bidStatus').addEventListener('change', e => { bidState.status = e.target.value; renderBid(); });
   document.getElementById('bidSearch').addEventListener('input', e => { bidState.search = e.target.value; renderBid(); });
   document.getElementById('bidDownloadBtn').addEventListener('click', downloadBidCSV);
   renderBid();
