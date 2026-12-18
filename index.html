@@ -36,6 +36,7 @@
         <div class="nav-subgroup">
           <div class="nav-item nav-sub" data-page="hourly">去哪儿时报</div>
           <div class="nav-item nav-sub" data-page="balance">账户余额监控</div>
+          <div class="nav-item nav-sub" data-page="bid">出价版位</div>
         </div>
       </div>
 
@@ -133,6 +134,47 @@
         </section>
         <div id="balanceSummary" class="wk-kpi" style="margin-bottom:14px"></div>
         <div id="balanceSections"></div>
+      </section>
+
+      <!-- ============ 出价版位页 ============ -->
+      <section class="page" id="page-bid" style="display:none">
+        <section class="card weekly-filter-card">
+          <div class="card-head">
+            <div class="card-title">去哪儿旅行 · 出价版位</div>
+            <div class="card-sub" id="bidInfo">—</div>
+          </div>
+          <div class="daily-toolbar">
+            <div class="seg-tabs" id="bidAccountTabs">
+              <button class="seg active" data-account="all">全部账户</button>
+              <button class="seg" data-account="qunaer">qunaer · 商店</button>
+              <button class="seg" data-account="qunaeer">qunaeer · 非商店</button>
+              <button class="seg" data-account="qunara">qunara · 非商店</button>
+            </div>
+            <select id="bidSlot" class="select" title="版位筛选"></select>
+            <select id="bidType" class="select" title="出价方式筛选"></select>
+            <input id="bidSearch" class="date-ctl" type="search" placeholder="搜索计划名 / 计划ID" style="min-width:220px" />
+            <button id="bidDownloadBtn" class="btn-primary">下载 CSV</button>
+          </div>
+        </section>
+
+        <div class="wk-kpi" id="bidKpis" style="margin-bottom:14px"></div>
+
+        <section class="card wk-section">
+          <div class="card-head"><div class="wk-sec-title">账户 × 版位 × 出价 汇总</div></div>
+          <div class="table-scroll">
+            <table class="data-table" id="bidCrossTable"><thead><tr></tr></thead><tbody></tbody></table>
+          </div>
+        </section>
+
+        <section class="card wk-section" style="margin-top:14px">
+          <div class="card-head table-head-bar">
+            <div class="wk-sec-title">在投计划明细</div>
+            <span class="card-sub" id="bidRowCount"></span>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table" id="bidTable"><thead><tr></tr></thead><tbody></tbody></table>
+          </div>
+        </section>
       </section>
 
       <!-- ============ 去哪儿日报页 ============ -->
@@ -258,6 +300,7 @@
 <script src="qunar-hourly.js"></script>
 <script src="qunar-hourly-snapshots.js"></script>
 <script src="qunar-balance.js"></script>
+<script src="qunar-plan-bid.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

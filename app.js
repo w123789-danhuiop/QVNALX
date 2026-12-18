@@ -964,6 +964,111 @@ function renderChart() {
   }).join('');
 }
 
+// ---------- 出价版位（真实数据，来自 qunar-plan-bid.js）----------
+const QBID = (typeof window !== 'undefined' && window.QUNAR_PLAN_BID) ? window.QUNAR_PLAN_BID : null;
+const bidState = { account: 'all', slot: '全部', bid: '全部', search: '' };
+const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+function bidFillSelect(id, values, current, allLabel) {
+  const el = document.getElementById(id);
+  const opts = ['全部'].concat(values.filter(v => v && v !== '全部'));
+  const sig = opts.join('|');
+  if (el.dataset.sig !== sig) {
+    el.innerHTML = opts.map(v => `<option value="${esc(v)}">${esc(v === '全部' ? allLabel : (v + '（' + values.filter(x => x === v).length + '）'))}</option>`).join('');
+    el.dataset.sig = sig;
+  }
+  el.value = opts.includes(current) ? current : '全部';
+}
+function bidRowsFiltered() {
+  const rows = (QBID && QBID.rows) || [];
+  const kw = bidState.search.trim().toLowerCase();
+  return rows.filter(r =>
+    (bidState.account === 'all' || r.account === bidState.account) &&
+    (bidState.slot === '全部' || r.slot === bidState.slot) &&
+    (bidState.bid === '全部' || r.bid === bidState.bid) &&
+    (!kw || String(r.plan || '').toLowerCase().includes(kw) || String(r.campaign_id || '').includes(kw))
+  );
+}
+function renderBid() {
+  if (!QBID) {
+    document.getElementById('bidInfo').innerHTML = '<span style="color:#d94a4a">未找到出价版位数据文件，请先运行 aggregate_plan_bid.py</span>';
+    return;
+  }
+  const meta = QBID.meta || {};
+  const allRows = QBID.rows || [];
+  const rows = bidRowsFiltered();
+
+  document.getElementById('bidInfo').innerHTML =
+    `<b>数据时间：</b>${esc(meta.generated_at || '-')}　｜　<b>口径：</b>在投计划 = 投放中 + 到达计划日限额　｜　<b>账户：</b>qunaer(商店) / qunaeer(非商店) / qunara(非商店-vpush)` +
+    (meta.note ? `<br><span style="color:#b26a00">${esc(meta.note)}</span>` : '');
+
+  bidFillSelect('bidSlot', allRows.map(r => r.slot), bidState.slot, '全部版位');
+  bidFillSelect('bidType', allRows.map(r => r.bid), bidState.bid, '全部出价');
+
+  const accounts = new Set(rows.map(r => r.account)).size;
+  const slots = new Set(rows.map(r => r.slot)).size;
+  const bids = new Set(rows.map(r => r.bid)).size;
+  const budget = rows.reduce((a, r) => a + (Number(r.daily_budget) || 0), 0);
+  const kpis = [
+    ['在投计划数', wInt(rows.length), '按当前筛选'],
+    ['涉及账户', wInt(accounts), '共 3 个监控账户'],
+    ['涉及版位', wInt(slots), '分发 / 搜索 / 信息流 / 联盟 / push'],
+    ['日预算合计', wMoney(budget), '在投计划日预算之和'],
+  ];
+  document.getElementById('bidKpis').innerHTML = kpis.map(([l, v, m]) =>
+    `<section class="card wk-kpi-card" style="flex:1;min-width:150px"><div class="card-head"><div class="wk-sec-title">${esc(l)}</div></div>
+     <div style="padding:0 18px 16px"><div class="wk-kpi-val">${v}</div><div class="wk-kpi-sub">${esc(m)}</div></div></section>`
+  ).join('');
+
+  const crossAll = (QBID.summary && QBID.summary.by_account_slot_bid) || [];
+  const cross = crossAll.filter(x =>
+    (bidState.account === 'all' || x.account === bidState.account) &&
+    (bidState.slot === '全部' || x.slot === bidState.slot) &&
+    (bidState.bid === '全部' || x.bid === bidState.bid));
+  document.querySelector('#bidCrossTable thead tr').innerHTML = '<th>账户</th><th>版位</th><th>出价</th><th>在投计划数</th>';
+  document.querySelector('#bidCrossTable tbody').innerHTML = cross.length
+    ? cross.map(x => `<tr><td>${esc(x.account)}</td><td>${esc(x.slot)}</td><td>${esc(x.bid)}</td><td>${wInt(x.count)}</td></tr>`).join('')
+    : '<tr><td colspan="4" style="text-align:center;color:#9aa3b2;padding:14px">当前筛选无数据</td></tr>';
+
+  document.querySelector('#bidTable thead tr').innerHTML = '<th>账户</th><th>版位</th><th>出价</th><th>状态</th><th>日预算</th><th>计划名</th><th>计划ID</th>';
+  document.getElementById('bidRowCount').textContent = rows.length + ' 条';
+  document.querySelector('#bidTable tbody').innerHTML = rows.length
+    ? rows.map(r => `<tr>
+        <td>${esc(r.account)}</td><td>${esc(r.slot)}</td><td>${esc(r.bid)}</td>
+        <td>${esc(r.status)}</td><td>${r.daily_budget ? wMoney(r.daily_budget) : '-'}</td>
+        <td style="text-align:left;max-width:520px;white-space:normal">${esc(r.plan)}</td>
+        <td>${esc(r.campaign_id)}</td></tr>`).join('')
+    : '<tr><td colspan="7" style="text-align:center;color:#9aa3b2;padding:14px">当前筛选无数据</td></tr>';
+}
+function downloadBidCSV() {
+  const rows = bidRowsFiltered();
+  const head = ['账户', '账户标签', '版位', '出价', '状态', '日预算', '计划名', '计划ID'];
+  const lines = [head.join(',')].concat(rows.map(r => [
+    r.account, r.account_label, r.slot, r.bid, r.status, r.daily_budget, r.plan, r.campaign_id,
+  ].map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')));
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '去哪儿-出价版位-在投计划.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function initBid() {
+  if (!QBID) { renderBid(); return; }
+  document.querySelectorAll('#bidAccountTabs .seg').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#bidAccountTabs .seg').forEach(x => x.classList.toggle('active', x === b));
+    bidState.account = b.dataset.account;
+    renderBid();
+  }));
+  document.getElementById('bidSlot').addEventListener('change', e => { bidState.slot = e.target.value; renderBid(); });
+  document.getElementById('bidType').addEventListener('change', e => { bidState.bid = e.target.value; renderBid(); });
+  document.getElementById('bidSearch').addEventListener('input', e => { bidState.search = e.target.value; renderBid(); });
+  document.getElementById('bidDownloadBtn').addEventListener('click', downloadBidCSV);
+  renderBid();
+}
+
 // ---------- 交互 ----------
 function init() {
   const sel = document.getElementById('monthSelect');
@@ -1029,9 +1134,10 @@ function init() {
     weekly: ['周报分析', '商店 / 非商店'],
     hourly: ['实时看板', '去哪儿时报'],
     balance: ['实时看板', '账户余额监控'],
+    bid: ['实时看板', '出价版位'],
     monthly: ['月维度分析', '分月分资源'],
   };
-  const PAGES = ['daily', 'weekly', 'hourly', 'balance', 'monthly'];
+  const PAGES = ['daily', 'weekly', 'hourly', 'balance', 'bid', 'monthly'];
   document.querySelectorAll('.nav-item').forEach(item => {
     item.addEventListener('click', () => {
       document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
@@ -1047,6 +1153,7 @@ function init() {
       const tag = document.getElementById('dataTag');
       if (tag) tag.textContent = page === 'monthly' ? '示意数据' : '去哪儿真实数据';
       if (page === 'balance') initBalance();
+      if (page === 'bid' && !window.__bidReady) { initBid(); window.__bidReady = true; }
       if (page === 'monthly' && !window.__monthlyReady) { renderChart(); renderTable(); window.__monthlyReady = true; }
     });
   });
