@@ -988,7 +988,8 @@ function bidRowsFiltered() {
     (bidState.slot === '全部' || r.slot === bidState.slot) &&
     (bidState.bid === '全部' || r.bid === bidState.bid) &&
     (bidState.status === 'all' || (bidState.status === 'active' ? r.active === 1 : r.active !== 1)) &&
-    (!kw || String(r.plan || '').toLowerCase().includes(kw) || String(r.campaign_id || '').includes(kw))
+    (!kw || String(r.plan || '').toLowerCase().includes(kw) || String(r.campaign_id || '').includes(kw) ||
+      (r.creative_ids || []).some(c => String(c).includes(kw)))
   );
 }
 function renderBid() {
@@ -1017,6 +1018,7 @@ function renderBid() {
     ['在投计划数', wInt(rows.length), '按当前筛选'],
     ['涉及账户', wInt(accounts), '共 3 个监控账户'],
     ['平均出价', wBidMoney(amtAvg), amtRows.length + '/' + rows.length + ' 条有关联出价'],
+    ['创意ID总数', wInt(rows.reduce((a, r) => a + (r.creative_count || 0), 0)), rows.filter(r => r.creative_count > 0).length + ' 条计划有创意'],
     ['日预算合计', wMoney(budget), '在投计划日预算之和'],
   ];
   document.getElementById('bidKpis').innerHTML = kpis.map(([l, v, m]) =>
@@ -1039,22 +1041,30 @@ function renderBid() {
       }).join('')
     : '<tr><td colspan="5" style="text-align:center;color:#9aa3b2;padding:14px">当前筛选无数据</td></tr>';
 
-  document.querySelector('#bidTable thead tr').innerHTML = '<th>账户</th><th>版位</th><th>出价方式</th><th>出价金额</th><th>状态</th><th>日预算</th><th>计划名</th><th>计划ID</th>';
+  document.querySelector('#bidTable thead tr').innerHTML = '<th>账户</th><th>版位</th><th>出价方式</th><th>出价金额</th><th>状态</th><th>日预算</th><th>计划名</th><th>计划ID</th><th>创意ID</th>';
   document.getElementById('bidRowCount').textContent = rows.length + ' 条';
   document.querySelector('#bidTable tbody').innerHTML = rows.length
-    ? rows.map(r => `<tr${r.active === 0 ? ' style="color:#9aa3b2"' : ''}>
+    ? rows.map(r => {
+        const ids = r.creative_ids || [];
+        const creativeCell = ids.length
+          ? `<div class="bid-creative"><span class="bid-creative-cnt">${ids.length}个</span>${esc(ids.join(', '))}</div>`
+          : '<span style="color:#b7bec9">-</span>';
+        return `<tr${r.active === 0 ? ' style="color:#9aa3b2"' : ''}>
         <td>${esc(r.account)}</td><td>${esc(r.slot)}</td><td>${esc(r.bid)}</td>
         <td style="color:#c0392b;font-weight:600">${r.bid_amount ? wBidMoney(r.bid_amount) : '-'}</td>
         <td>${esc(r.status)}</td><td>${r.daily_budget ? wMoney(r.daily_budget) : '-'}</td>
         <td style="text-align:left;max-width:520px;white-space:normal">${esc(r.plan)}</td>
-        <td>${esc(r.campaign_id)}</td></tr>`).join('')
-    : '<tr><td colspan="8" style="text-align:center;color:#9aa3b2;padding:14px">当前筛选无数据</td></tr>';
+        <td>${esc(r.campaign_id)}</td>
+        <td style="text-align:left">${creativeCell}</td></tr>`;
+      }).join('')
+    : '<tr><td colspan="9" style="text-align:center;color:#9aa3b2;padding:14px">当前筛选无数据</td></tr>';
 }
 function downloadBidCSV() {
   const rows = bidRowsFiltered();
-  const head = ['账户', '账户标签', '版位', '出价方式', '出价金额(元)', '状态', '日预算', '计划名', '计划ID'];
+  const head = ['账户', '账户标签', '版位', '出价方式', '出价金额(元)', '状态', '日预算', '计划名', '计划ID', '创意ID数', '创意ID列表'];
   const lines = [head.join(',')].concat(rows.map(r => [
     r.account, r.account_label, r.slot, r.bid, r.bid_amount ? Number(r.bid_amount).toFixed(2) : '', r.status, r.daily_budget, r.plan, r.campaign_id,
+    r.creative_count || 0, (r.creative_ids || []).join(' '),
   ].map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')));
   const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');

@@ -128,6 +128,8 @@ body {
 .data-table td { padding: 8px 10px; border-bottom: 1px solid #f0f2f6; text-align: right; font-variant-numeric: tabular-nums; }
 .data-table td:first-child, .data-table td:nth-child(2) { text-align: left; }
 .data-table tr.group-total td { background: #fafbfd; font-weight: 600; }
+.bid-creative { font-size: 11px; line-height: 1.4; word-break: break-all; max-width: 300px; white-space: normal; }
+.bid-creative-cnt { display: inline-block; background: #eef3ff; color: #2b5cb8; border-radius: 3px; padding: 0 4px; margin-right: 4px; font-weight: 600; }
 .data-table tr:hover td { background: #f5f8ff; }
 .data-table tr.group-total:hover td { background: #eef3ff; }
 .account-cell { display: flex; align-items: center; gap: 5px; font-weight: 500; }
