@@ -240,6 +240,7 @@ function curWeek() {
 const nfW = new Intl.NumberFormat('zh-CN');
 const wInt = v => nfW.format(Math.round(v || 0));
 const wMoney = v => '¥' + nfW.format(Math.round(v || 0));
+const wBidMoney = v => '¥' + Number(v || 0).toFixed(2);   // 出价金额精确到小数点后两位
 const wPct = v => ((v || 0) * 100).toFixed(2) + '%';
 const wWan = v => (Number(v || 0) / 10000).toFixed(2) + 'w';
 
@@ -1014,7 +1015,7 @@ function renderBid() {
   const kpis = [
     ['在投计划数', wInt(rows.length), '按当前筛选'],
     ['涉及账户', wInt(accounts), '共 3 个监控账户'],
-    ['平均出价', wMoney(amtAvg), amtRows.length + '/' + rows.length + ' 条有关联出价'],
+    ['平均出价', wBidMoney(amtAvg), amtRows.length + '/' + rows.length + ' 条有关联出价'],
     ['日预算合计', wMoney(budget), '在投计划日预算之和'],
   ];
   document.getElementById('bidKpis').innerHTML = kpis.map(([l, v, m]) =>
@@ -1033,7 +1034,7 @@ function renderBid() {
         const grp = rows.filter(r => r.account === x.account && r.slot === x.slot && r.bid === x.bid && r.bid_amount > 0);
         const avg = grp.length ? grp.reduce((a, r) => a + r.bid_amount, 0) / grp.length : 0;
         return `<tr><td>${esc(x.account)}</td><td>${esc(x.slot)}</td><td>${esc(x.bid)}</td><td>${wInt(x.count)}</td>
-        <td style="color:#c0392b;font-weight:600">${avg ? wMoney(avg) : '-'}</td></tr>`;
+        <td style="color:#c0392b;font-weight:600">${avg ? wBidMoney(avg) : '-'}</td></tr>`;
       }).join('')
     : '<tr><td colspan="5" style="text-align:center;color:#9aa3b2;padding:14px">当前筛选无数据</td></tr>';
 
@@ -1042,7 +1043,7 @@ function renderBid() {
   document.querySelector('#bidTable tbody').innerHTML = rows.length
     ? rows.map(r => `<tr>
         <td>${esc(r.account)}</td><td>${esc(r.slot)}</td><td>${esc(r.bid)}</td>
-        <td style="color:#c0392b;font-weight:600">${r.bid_amount ? wMoney(r.bid_amount) : '-'}</td>
+        <td style="color:#c0392b;font-weight:600">${r.bid_amount ? wBidMoney(r.bid_amount) : '-'}</td>
         <td>${esc(r.status)}</td><td>${r.daily_budget ? wMoney(r.daily_budget) : '-'}</td>
         <td style="text-align:left;max-width:520px;white-space:normal">${esc(r.plan)}</td>
         <td>${esc(r.campaign_id)}</td></tr>`).join('')
@@ -1052,7 +1053,7 @@ function downloadBidCSV() {
   const rows = bidRowsFiltered();
   const head = ['账户', '账户标签', '版位', '出价方式', '出价金额(元)', '状态', '日预算', '计划名', '计划ID'];
   const lines = [head.join(',')].concat(rows.map(r => [
-    r.account, r.account_label, r.slot, r.bid, r.bid_amount || '', r.status, r.daily_budget, r.plan, r.campaign_id,
+    r.account, r.account_label, r.slot, r.bid, r.bid_amount ? Number(r.bid_amount).toFixed(2) : '', r.status, r.daily_budget, r.plan, r.campaign_id,
   ].map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')));
   const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
