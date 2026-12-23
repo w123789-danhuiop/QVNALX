@@ -1,0 +1,375 @@
+/* 数据中台统一交互：总览 / 项目 / 我的平台 / 运营管理 */
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+  const isLocal = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  let DATA = window.HUB_SNAPSHOT || {};
+  let state = {
+    nav: 'overview', project: 'all', top5Dim: 'account', top5Metric: 'cost',
+    curProject: 'tencent-map', curPlatform: 'VIVO'
+  };
+  const DIR_KEY = 'hub_metric_direction_v1';
+  let dirs = {};
+  try { dirs = JSON.parse(localStorage.getItem(DIR_KEY) || '{}'); } catch (e) { dirs = {}; }
+
+  const fmtMoney = v => (v === null || v === undefined || isNaN(v)) ? '—' : Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtInt = v => (v === null || v === undefined || isNaN(v) || v === 0) ? '—' : Math.round(Number(v)).toLocaleString('zh-CN');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const moneyFields = new Set(['cost', 'cpa', 'cac', 'new_user_cost', 'pay_cost', 'balance', 'activate_cost', 'download_cost']);
+  const fmtVal = (v, kind) => kind === 'amount' || kind === 'cost' ? fmtMoney(v) : fmtInt(v);
+
+  function post(path, body) {
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(r => r.json());
+  }
+  async function reload() {
+    if (isLocal) {
+      try {
+        const r = await fetch('/api/hub/bootstrap');
+        if (r.ok) DATA = await r.json();
+      } catch (e) { DATA = window.HUB_SNAPSHOT || DATA; }
+    }
+  }
+  function projects() { return DATA.projects || []; }
+  function projectById(id) { return projects().find(p => p.id === id) || null; }
+  function metricCfg(key) { return (DATA.metric_config || []).find(m => m.key === key) || { key, label: key, kind: 'amount', good_when: 'up' }; }
+  function goodWhen(key) { return dirs[key] || metricCfg(key).good_when || 'up'; }
+  function crumb(parts) { $('#crumb').innerHTML = parts.map(esc).join(' <span>/</span> '); }
+
+  function clock() {
+    try {
+      $('#hubClock').textContent = new Intl.DateTimeFormat('zh-CN', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hour12: false
+      }).format(new Date());
+    } catch (e) { $('#hubClock').textContent = ''; }
+  }
+
+  function sparkline(points, color) {
+    if (!points || points.length < 2) return '';
+    const vals = points.map(p => p.value).filter(v => v !== null && v !== undefined);
+    if (vals.length < 2) return '';
+    const min = Math.min(...vals), max = Math.max(...vals), span = max - min || 1;
+    const w = 220, h = 34, step = w / (points.length - 1);
+    let d = '';
+    points.forEach((p, i) => {
+      if (p.value == null) return;
+      const x = (i * step).toFixed(1), y = (h - 4 - ((p.value - min) / span) * (h - 8)).toFixed(1);
+      d += (d ? ' L' : 'M') + x + ' ' + y;
+    });
+    return `<svg class="hub-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  }
+
+  function trendChart(trend) {
+    if (!trend || !trend.length) return '<div class="hub-empty"><b>暂无趋势数据</b>上传数据或配置采集后自动生成</div>';
+    const maxCost = Math.max(...trend.map(t => t.cost || 0), 1);
+    const maxAct = Math.max(...trend.map(t => t.activate || 0), 1);
+    const w = 980, h = 210, pad = 28, bw = (w - pad * 2) / trend.length;
+    let bars = '', line = '', labels = '';
+    trend.forEach((t, i) => {
+      const x = pad + i * bw, bh = (t.cost || 0) / maxCost * (h - 70);
+      bars += `<rect x="${(x + bw * 0.18).toFixed(1)}" y="${(h - 32 - bh).toFixed(1)}" width="${Math.max(2, bw * 0.5).toFixed(1)}" height="${Math.max(1, bh).toFixed(1)}" rx="2" fill="#93c5fd"><title>${esc(t.date)} 消耗 ¥${fmtMoney(t.cost)}</title></rect>`;
+      const y = h - 32 - (t.activate || 0) / maxAct * (h - 70);
+      line += (i ? ' L' : 'M') + (x + bw * 0.5).toFixed(1) + ' ' + y.toFixed(1);
+      if (i % Math.ceil(trend.length / 8) === 0 || i === trend.length - 1)
+        labels += `<text x="${(x + bw * 0.5).toFixed(1)}" y="${h - 10}" font-size="10" fill="#66758a" text-anchor="middle">${esc((t.date || '').slice(5))}</text>`;
+    });
+    return `<svg class="hub-chart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+      <line x1="${pad}" y1="${h - 32}" x2="${w - pad}" y2="${h - 32}" stroke="#e2e8f0"/>
+      ${bars}<path d="${line}" fill="none" stroke="#2563eb" stroke-width="2"/>${labels}
+    </svg><div class="hub-note">蓝色柱：消耗（左轴自动缩放） · 蓝色折线：激活量（独立缩放）</div>`;
+  }
+
+  function renderKpis(container, ov) {
+    const ms = ov.metrics || [];
+    if (!ms.length) { $(container).innerHTML = '<div class="hub-empty">暂无核心指标</div>'; return; }
+    const noData = !ov.latest_complete_date;
+    $(container).innerHTML = ms.map(m => {
+      const dir = goodWhen(m.key);
+      const val = noData ? null : m.current;
+      let chg = '<span class="hub-kpi-chg flat">— 无对比</span>';
+      if (m.change_pct !== null && m.change_pct !== undefined) {
+        const good = dir === 'up' ? m.change_pct >= 0 : m.change_pct <= 0;
+        const cls = m.change_pct === 0 ? 'flat' : (good ? 'good' : 'bad');
+        const arrow = m.change_pct > 0 ? '↑' : (m.change_pct < 0 ? '↓' : '→');
+        chg = `<span class="hub-kpi-chg ${cls}">${arrow} ${Math.abs(m.change_pct).toFixed(1)}% <span style="color:var(--muted);font-weight:400">较前一日</span></span>`;
+      }
+      const color = dir === 'down' ? '#dc2626' : '#16a34a';
+      return `<div class="hub-kpi">
+        <div class="hub-kpi-label"><span>${esc(m.label)}</span><button class="hub-kpi-dir" data-dir="${esc(m.key)}" title="点击切换涨跌判定">${dir === 'down' ? '降为好' : '升为好'}</button></div>
+        <div class="hub-kpi-val">${fmtVal(val, m.kind)}${m.unit === '元' && val != null ? '<span style="font-size:12px;color:var(--muted);font-weight:400"> 元</span>' : ''}</div>
+        ${chg}
+        ${sparkline(m.spark, color)}
+      </div>`;
+    }).join('');
+    $$(`${container} .hub-kpi-dir`).forEach(b => b.addEventListener('click', () => {
+      const k = b.dataset.dir;
+      dirs[k] = goodWhen(k) === 'down' ? 'up' : 'down';
+      localStorage.setItem(DIR_KEY, JSON.stringify(dirs));
+      renderKpis(container, ov);
+    }));
+  }
+
+  function renderOverview() {
+    const ov = (DATA.overview || {})[state.project] || {};
+    const parts = ['总览'];
+    if (state.project !== 'all') parts.push((projectById(state.project) || {}).name || state.project);
+    crumb(parts);
+    const prev = ov.previous_date ? `和前一天（${ov.previous_date}）比` : '暂无前一日对比';
+    $('#ovTopStrip').innerHTML = `
+      <span>最近完整日期：<strong>${esc(ov.latest_complete_date || '—')}</strong></span>
+      <span>数据来源：<strong>${esc(ov.data_source || '—')}</strong></span>
+      <span>${esc(prev)}</span>
+      <span>生成时间：<strong>${esc((DATA.generated_at || '').replace('T', ' ').slice(0, 19))}</strong>（北京时间）</span>`;
+    $('#ovSourceText').textContent = ov.latest_complete_date ? `对比基准 ${ov.previous_date || '—'}` : '';
+    const sel = $('#ovProject');
+    if (!sel.options.length) {
+      const opts = [{ id: 'all', name: '全部项目', platform: '' }].concat(projects().map(p => ({
+        id: p.id, name: p.name + ' · ' + p.group.replace('项目-', '')
+      })));
+      sel.innerHTML = opts.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join('');
+    }
+    sel.value = state.project;
+    renderKpis('#ovKpis', ov);
+    renderTop5(ov);
+    renderTodos(ov.todos || []);
+    renderFreshness(ov.freshness || DATA.freshness || { projects: [], platforms: [] });
+  }
+
+  function renderTop5(ov) {
+    const items = ((ov.top5 || {})[state.top5Dim] || []).slice().sort((a, b) => (b[state.top5Metric] || 0) - (a[state.top5Metric] || 0));
+    $('#top5Sub').textContent = `最近完整日期 ${ov.latest_complete_date || '—'} · ${state.top5Metric === 'cost' ? '按消耗' : '按激活产出'}`;
+    if (!items.length) {
+      $('#ovTop5').innerHTML = `<div class="hub-empty"><b>暂无${state.top5Dim === 'plan' ? '计划级' : ''}明细</b>可在「数据源管理」上传包含该维度的数据，或配置采集地址</div>`;
+      return;
+    }
+    const max = Math.max(...items.map(x => x[state.top5Metric] || 0), 1);
+    $('#ovTop5').innerHTML = `<table class="hub-table"><thead><tr><th>#</th><th>${state.top5Dim === 'account' ? '账户' : state.top5Dim === 'channel' ? '渠道' : '计划'}</th><th>平台</th><th class="num">消耗</th><th class="num">激活</th><th class="num">激活成本</th><th style="width:110px">占比</th></tr></thead><tbody>` +
+      items.map((x, i) => `<tr>
+        <td><span class="hub-rank ${i < 3 ? 'top' : ''}">${i + 1}</span></td>
+        <td><b>${esc(x.name)}</b></td><td>${esc(x.platform)}</td>
+        <td class="num">${fmtMoney(x.cost)}</td><td class="num">${fmtInt(x.activate)}</td><td class="num">${fmtMoney(x.cpa)}</td>
+        <td><span class="hub-bar" style="width:${Math.max(6, (x[state.top5Metric] || 0) / max * 100).toFixed(0)}%"></span></td></tr>`).join('') + '</tbody></table>';
+  }
+
+  function renderTodos(todos) {
+    $('#todoSub').textContent = `${todos.length} 项 · 按严重程度排序`;
+    if (!todos.length) { $('#ovTodos').innerHTML = '<div class="hub-empty"><b>今日无异常</b>所有监控项正常</div>'; return; }
+    $('#ovTodos').innerHTML = todos.map((t, i) => `<div class="hub-todo ${esc(t.severity || 'info')}" data-todo="${i}">
+      <span class="hub-todo-dot"></span><div><div class="hub-todo-title">${esc(t.title)}</div>
+      <div class="hub-todo-detail">${esc(t.detail || '')}</div></div></div>`).join('');
+    $$('#ovTodos .hub-todo').forEach(el => el.addEventListener('click', () => {
+      const t = todos[Number(el.dataset.todo)];
+      if (t && t.target) go(t.target);
+    }));
+  }
+
+  function renderFreshness(f) {
+    const rows = (f.projects || []).map(x => ({ ...x, scope: '项目' }))
+      .concat((f.platforms || []).map(x => ({ ...x, name: x.platform, scope: '平台', id: null })));
+    if (!rows.length) { $('#ovFreshness').innerHTML = '<div class="hub-empty">暂无数据更新状态</div>'; return; }
+    $('#ovFreshness').innerHTML = `<table class="hub-table"><thead><tr><th>范围</th><th>平台</th><th>名称</th><th>最近数据日期</th><th>间隔</th><th>状态</th><th>数据来源</th></tr></thead><tbody>` +
+      rows.map(r => `<tr>
+        <td>${r.scope}</td><td>${esc(r.platform)}</td><td><b>${esc(r.name || r.project)}</b></td>
+        <td>${esc(r.last_date || '—')}</td><td>${r.gap_days == null ? '—' : r.gap_days + ' 天'}</td>
+        <td><span class="hub-status ${esc(r.status)}">${esc(r.label || (r.status === 'ok' ? '正常' : r.status === 'pending' ? '待接入' : '缺数'))}</span></td>
+        <td class="hub-card-sub">${esc(r.source || '—')}</td></tr>`).join('') + '</tbody></table>';
+  }
+
+  function renderProject() {
+    const p = projectById(state.curProject);
+    if (!p) { crumb(['项目']); return; }
+    crumb([p.group, p.name]);
+    const ov = (DATA.overview || {})[p.id] || {};
+    $('#projTitle').textContent = `${p.name} · ${p.platform}`;
+    $('#projSub').textContent = `最近完整日期 ${ov.latest_complete_date || '—'} · 数据来源：${ov.data_source || '—'}`;
+    renderKpis('#projKpis', ov);
+    const plat = (DATA.platforms || {})[p.platform] || {};
+    const trend = (plat.trend || []).filter(t => ov.latest_complete_date && t.date <= ov.latest_complete_date).slice(-14);
+    $('#projTrendSub').textContent = trend.length ? `${trend[0].date} ~ ${trend[trend.length - 1].date}` : '—';
+    $('#projTrend').innerHTML = trendChart(trend);
+    const rows = (DATA.freshness?.projects || []).find(x => x.id === p.id);
+    if (!rows || !rows.last_date) {
+      $('#projRowSub').textContent = '待接入';
+      $('#projTable').innerHTML = `<div class="hub-empty"><b>该项目尚未接入数据</b>请到「数据源管理」上传 CSV/Excel，或配置本机浏览器登录态采集地址。</div>`;
+      return;
+    }
+    $('#projRowSub').textContent = `最近数据 ${rows.last_date} · 来源 ${rows.source || '—'}`;
+    $('#projTable').innerHTML = `<div class="hub-empty"><b>本页仅展示 ${esc(p.name)} 的数据与趋势</b>明细按「日期 × 账户 × 对象」统一口径入库，可在本地中台导出；线上快照呈现汇总视图。</div>`;
+  }
+
+  function renderPlatform() {
+    const plat = (DATA.platforms || {})[state.curPlatform] || {};
+    crumb(['我的平台', state.curPlatform]);
+    $('#platTitle').textContent = `${state.curPlatform} · 平台专属页`;
+    $('#platSub').textContent = `最近数据 ${plat.latest_date || '—'} · 只展示 ${state.curPlatform} 平台数据与趋势`;
+    const related = projects().filter(p => p.platform === state.curPlatform);
+    $('#platLinks').innerHTML = related.map(p => `<button class="hub-btn sm" data-goproj="${esc(p.id)}">${esc(p.name)}</button>`).join('') || '<span class="hub-card-sub">暂无项目</span>';
+    $$('#platLinks [data-goproj]').forEach(b => b.addEventListener('click', () => {
+      state.curProject = b.dataset.goproj; go('project', state.curProject);
+    }));
+    const cur = plat.current || {};
+    const cfg = DATA.metric_config || [];
+    $('#platKpis').innerHTML = cfg.map(m => {
+      const v = cur[m.key];
+      return `<div class="hub-kpi"><div class="hub-kpi-label">${esc(m.label)}</div><div class="hub-kpi-val">${fmtVal(v, m.kind)}</div><div class="hub-note">${esc(plat.latest_date || '—')} · ${esc(state.curPlatform)}</div></div>`;
+    }).join('');
+    $('#platTrend').innerHTML = trendChart(plat.trend || []);
+    const accs = plat.accounts || [];
+    $('#platAccSub').textContent = `${accs.length} 个账户 · ${plat.latest_date || '—'}`;
+    $('#platAccounts').innerHTML = accs.length ? `<table class="hub-table"><thead><tr><th>项目</th><th>账户</th><th class="num">消耗</th><th class="num">激活</th><th class="num">激活成本</th></tr></thead><tbody>` +
+      accs.map(a => `<tr><td>${esc(a.project)}</td><td><b>${esc(a.account)}</b></td><td class="num">${fmtMoney(a.cost)}</td><td class="num">${fmtInt(a.activate)}</td><td class="num">${fmtMoney(a.cpa)}</td></tr>`).join('') + '</tbody></table>'
+      : '<div class="hub-empty"><b>暂无账户数据</b>该平台尚未导入数据</div>';
+  }
+
+  function renderSources() {
+    crumb(['运营管理', '数据源管理']);
+    $('#staticNotice').style.display = isLocal ? 'none' : '';
+    const projSel = $('#upProject');
+    if (!projSel.options.length) {
+      projSel.innerHTML = '<option value="">（默认按平台）</option>' + projects().map(p => `<option value="${esc(p.name)}">${esc(p.name)} · ${esc(p.platform)}</option>`).join('');
+    }
+    const ups = DATA.uploads || [];
+    $('#uploadCount').textContent = `${ups.length} 条上传记录`;
+    $('#uploadTable').innerHTML = ups.length ? `<table class="hub-table"><thead><tr><th>时间</th><th>文件</th><th>平台</th><th>项目</th><th class="num">总行数</th><th class="num">新增</th><th class="num">覆盖</th><th>说明</th></tr></thead><tbody>` +
+      ups.map(u => `<tr><td>${esc((u.uploaded_at || '').replace('T', ' '))}</td><td>${esc(u.filename)}</td><td>${esc(u.platform)}</td><td>${esc(u.project || '—')}</td><td class="num">${u.rows_total}</td><td class="num">${u.rows_inserted}</td><td class="num">${u.rows_updated}</td><td class="hub-card-sub">${esc(u.message || '')}</td></tr>`).join('') + '</tbody></table>'
+      : '<div class="hub-empty"><b>暂无上传记录</b>选择 CSV / Excel 文件上传，系统按业务键覆盖入库</div>';
+    const cfgs = DATA.column_configs || [];
+    $('#cfgList').innerHTML = cfgs.length ? `<table class="hub-table"><thead><tr><th>数据源</th><th>列配置</th><th>更新时间</th></tr></thead><tbody>` +
+      cfgs.map(c => `<tr><td>${esc(c.label || c.source_key)}</td><td class="hub-card-sub">${esc(c.column_map)}</td><td>${esc((c.updated_at || '').replace('T', ' '))}</td></tr>`).join('') + '</tbody></table>'
+      : '<div class="hub-note">尚无保存的列配置；留空上传时会自动识别常见列名。</div>';
+    const st = DATA.collector_state || [];
+    $('#collectorTable').innerHTML = st.length ? `<table class="hub-table"><thead><tr><th>Profile</th><th>平台</th><th>项目</th><th>采集状态</th><th>提示</th><th>最近成功</th><th>浏览器</th></tr></thead><tbody>` +
+      st.map(c => `<tr>
+        <td>${esc(c.profile)}</td><td>${esc(c.platform)}</td><td>${esc(c.project || '—')}</td>
+        <td><span class="hub-status ${esc(c.status)}">${c.status === 'login_required' ? '需要你点一下去登录' : esc(c.status === 'ok' ? '正常' : c.status === 'pending' ? '待配置' : c.status === 'profile_in_use' ? '浏览器占用' : c.status)}</span></td>
+        <td>${esc(c.message || '—')}</td><td class="hub-card-sub">${esc((c.last_success_at || '').replace('T', ' '))}</td>
+        <td>${c.browser_closed ? '已关闭' : '运行中'}</td></tr>`).join('') + '</tbody></table>'
+      : '<div class="hub-empty">暂无采集配置</div>';
+  }
+
+  function renderAlerts() {
+    crumb(['运营管理', '预警设置']);
+    const rules = DATA.alert_rules || [];
+    $('#alTable').innerHTML = rules.length ? `<table class="hub-table"><thead><tr><th>规则</th><th>指标</th><th>条件</th><th class="num">阈值</th><th>级别</th><th>跳转页面</th><th>启用</th><th></th></tr></thead><tbody>` +
+      rules.map(r => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.metric)}</td><td>${esc(r.operator)}</td><td class="num">${fmtMoney(r.threshold)}</td><td><span class="hub-status ${r.level === 'critical' ? 'missing' : 'pending'}">${r.level === 'critical' ? '严重' : '提示'}</span></td><td>${esc(r.target_page)}</td><td>${r.enabled ? '是' : '否'}</td><td>${isLocal ? `<button class="hub-btn sm" data-rule-del="${r.id}">删除</button>` : '—'}</td></tr>`).join('') + '</tbody></table>'
+      : '<div class="hub-empty">暂无预警规则</div>';
+    $$('#alTable [data-rule-del]').forEach(b => b.addEventListener('click', () => {
+      post('/api/hub/alert-rule', { action: 'delete', id: Number(b.dataset.ruleDel) }).then(reload).then(renderAlerts);
+    }));
+    const cfg = DATA.metric_config || [];
+    $('#dirTable').innerHTML = `<table class="hub-table"><thead><tr><th>指标</th><th>类型</th><th>当前涨跌判定</th></tr></thead><tbody>` +
+      cfg.map(m => `<tr><td><b>${esc(m.label)}</b></td><td>${m.kind === 'cost' || m.kind === 'amount' ? '金额类（两位小数）' : '数量类'}</td><td>${goodWhen(m.key) === 'down' ? '降了算好（绿）' : '升了算好（绿）'}</td></tr>`).join('') + '</tbody></table>' +
+      '<div class="hub-note">在总览每张核心指标卡右上角可单独切换「升为好 / 降为好」，设置保存在浏览器本地。</div>';
+  }
+
+  const QUNAR_MAP = {
+    'qunar-daily': 'daily', 'qunar-weekly': 'weekly', 'qunar-hourly': 'hourly',
+    'qunar-balance': 'balance', 'qunar-bid': 'bid'
+  };
+  const QUNAR_NAMES = {
+    'qunar-daily': '日报周报', 'qunar-weekly': '周报分析', 'qunar-hourly': '去哪儿时报',
+    'qunar-balance': '账户余额监控', 'qunar-bid': '出价版位'
+  };
+
+  function hideAllPages() {
+    $$('.hub-page').forEach(el => el.style.display = 'none');
+    ['daily', 'weekly', 'hourly', 'balance', 'bid'].forEach(p => {
+      const el = document.getElementById('page-' + p);
+      if (el) el.style.display = 'none';
+    });
+  }
+  function setActive(nav) {
+    $$('#hubNav .hub-nav-item').forEach(el => el.classList.toggle('active', el.dataset.nav === nav && (nav !== 'project' || el.dataset.project === state.curProject) && (nav !== 'platform' || el.dataset.platform === state.curPlatform)));
+  }
+  function go(nav, arg) {
+    if (!nav) return;
+    hideAllPages();
+    state.nav = nav;
+    setActive(nav);
+    if (nav in QUNAR_MAP) {
+      const legacy = document.querySelector(`#legacyNav .nav-item[data-page="${QUNAR_MAP[nav]}"]`);
+      if (legacy) legacy.click();
+      const el = document.getElementById('page-' + QUNAR_MAP[nav]);
+      if (el) el.style.display = 'block';
+      crumb(['项目-vivo', '去哪儿旅行', QUNAR_NAMES[nav]]);
+      setActive(nav);
+      return;
+    }
+    if (nav === 'qunar') { go('qunar-daily'); return; }
+    if (nav === 'project') { state.curProject = arg || state.curProject; $('#hub-page-project').style.display = ''; renderProject(); }
+    else if (nav === 'platform') { state.curPlatform = arg || state.curPlatform; $('#hub-page-platform').style.display = ''; renderPlatform(); }
+    else if (nav === 'overview') { $('#hub-page-overview').style.display = ''; renderOverview(); }
+    else if (nav === 'sources') { $('#hub-page-sources').style.display = ''; renderSources(); }
+    else if (nav === 'alerts') { $('#hub-page-alerts').style.display = ''; renderAlerts(); }
+    history.replaceState(null, '', '#' + nav + (arg ? '=' + encodeURIComponent(arg) : ''));
+    window.scrollTo(0, 0);
+  }
+
+  function bindEvents() {
+    $$('#hubNav .hub-nav-item').forEach(el => el.addEventListener('click', () => go(el.dataset.nav, el.dataset.project || el.dataset.platform)));
+    $$('[data-nav]').forEach(el => {
+      if (!el.closest('#hubNav')) el.addEventListener('click', () => go(el.dataset.nav));
+    });
+    $('#ovProject').addEventListener('change', e => { state.project = e.target.value; renderOverview(); });
+    $$('#top5Dim .hub-tab').forEach(b => b.addEventListener('click', () => {
+      $$('#top5Dim .hub-tab').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); state.top5Dim = b.dataset.dim; renderTop5((DATA.overview || {})[state.project] || {});
+    }));
+    $('#top5Metric').addEventListener('change', e => { state.top5Metric = e.target.value; renderTop5((DATA.overview || {})[state.project] || {}); });
+    $('#upSubmit').addEventListener('click', () => {
+      if (!isLocal) { $('#upResult').textContent = '线上页为只读快照，请在本地中台上传。'; return; }
+      const file = $('#upFile').files[0];
+      if (!file) { $('#upResult').textContent = '请先选择 CSV 或 Excel 文件。'; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        let cmap = {};
+        try { cmap = $('#upColumnMap').value.trim() ? JSON.parse($('#upColumnMap').value) : {}; }
+        catch (e) { $('#upResult').textContent = '列配置不是合法 JSON。'; return; }
+        const body = {
+          filename: file.name, platform: $('#upPlatform').value, project: $('#upProject').value,
+          account: $('#upAccount').value, stat_date: $('#upDate').value, column_map: cmap,
+          content_b64: btoa(String.fromCharCode(...new Uint8Array(reader.result)))
+        };
+        $('#upResult').textContent = '正在写入…';
+        post('/api/hub/upload', body).then(r => {
+          $('#upResult').textContent = r.error ? '上传失败：' + r.error : `完成：共 ${r.rows_total} 行，新增 ${r.inserted}，覆盖 ${r.updated}（业务键去重不累加）`;
+          return reload();
+        }).then(renderSources).catch(e => { $('#upResult').textContent = '上传失败：' + e; });
+      };
+      reader.readAsArrayBuffer(file);
+    });
+    $('#cfgSave').addEventListener('click', () => {
+      if (!isLocal) { $('#cfgList').textContent = '请在本地中台保存列配置。'; return; }
+      let cmap;
+      try { cmap = JSON.parse($('#cfgMap').value); } catch (e) { alert('列配置 JSON 不合法'); return; }
+      post('/api/hub/column-config', { source_key: $('#cfgKey').value, column_map: cmap })
+        .then(reload).then(renderSources);
+    });
+    $('#alAdd').addEventListener('click', () => {
+      if (!isLocal) { $('#alTable').textContent = '请在本地中台新增预警规则。'; return; }
+      post('/api/hub/alert-rule', {
+        action: 'add', name: $('#alName').value, metric: $('#alMetric').value,
+        operator: $('#alOp').value, threshold: Number($('#alThreshold').value),
+        level: $('#alLevel').value, target_page: $('#alTarget').value
+      }).then(reload).then(renderAlerts);
+    });
+  }
+
+  async function init() {
+    clock(); setInterval(clock, 30000);
+    await reload();
+    bindEvents();
+    hideAllPages();
+    $('#hub-page-overview').style.display = '';
+    renderOverview();
+    setActive('overview');
+    const hash = (location.hash || '').replace(/^#/, '');
+    if (hash) {
+      const [nav, arg] = hash.split('=');
+      go(nav, arg ? decodeURIComponent(arg) : undefined);
+    }
+  }
+  document.addEventListener('DOMContentLoaded', init);
+})();
