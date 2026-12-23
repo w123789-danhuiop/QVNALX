@@ -203,7 +203,7 @@
     const plat = (DATA.platforms || {})[state.curPlatform] || {};
     crumb(['我的平台', state.curPlatform]);
     $('#platTitle').textContent = `${state.curPlatform} · 平台专属页`;
-    $('#platSub').textContent = `最近数据 ${plat.latest_date || '—'} · 只展示 ${state.curPlatform} 平台数据与趋势`;
+    $('#platSub').textContent = `最近数据 ${plat.latest_date || '—'}${plat.partial_today ? '（当日进行中）' : ''} · 只展示 ${state.curPlatform} 平台数据与趋势`;
     const related = projects().filter(p => p.platform === state.curPlatform);
     $('#platLinks').innerHTML = related.map(p => `<button class="hub-btn sm" data-goproj="${esc(p.id)}">${esc(p.name)}</button>`).join('') || '<span class="hub-card-sub">暂无项目</span>';
     $$('#platLinks [data-goproj]').forEach(b => b.addEventListener('click', () => {
