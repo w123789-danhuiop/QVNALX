@@ -41,6 +41,8 @@
 
       <div class="hub-group">项目-荣耀</div>
       <div class="hub-nav-item" data-nav="project" data-project="kugou-honor">酷狗直播</div>
+      <div class="hub-nav-item hub-nav-sub" data-nav="hk-overview">总览</div>
+      <div class="hub-nav-item hub-nav-sub" data-nav="hk-hourly">时报</div>
 
       <div class="hub-group">项目-华为</div>
       <div class="hub-nav-item" data-nav="project" data-project="jiuyao-huawei">就要K歌</div>
@@ -197,6 +199,34 @@
         <div class="hub-card">
           <div class="hub-card-head"><div class="hub-card-title">结构化数据</div><div class="hub-card-sub">上周同日 / 昨日 / 今日 · 同比 / 环比 · 出价</div></div>
           <div id="xmTable" style="overflow-x:auto"></div>
+        </div>
+      </section>
+
+      <!-- 项目-荣耀 · 酷狗直播 · 时报 -->
+      <section id="hub-page-hk-hourly" class="hub-page" style="display:none">
+        <div class="hub-card">
+          <div class="hub-card-head">
+            <div>
+              <div class="hub-card-title">酷狗直播 · 荣耀 Ads 时报（拉新 / 召回）</div>
+              <div class="hub-card-sub" id="hkSub">统计时段 00:00~10:00（今日 vs 昨日同期）</div>
+            </div>
+            <div class="hub-toolbar" style="margin:0">
+              <select id="hkDate" class="hub-select"></select>
+              <div class="hub-tabs" id="hkHours"></div>
+            </div>
+          </div>
+          <div class="hub-note" id="hkCaliber"></div>
+        </div>
+        <div class="hub-card">
+          <div class="hub-card-head">
+            <div class="hub-card-title">时报图卡</div>
+            <div class="hub-card-sub" id="hkImgSub">推送至飞书群「去哪数据」</div>
+          </div>
+          <div style="overflow-x:auto"><img id="hkImage" alt="酷狗直播荣耀Ads时报" style="max-width:100%;display:block;border:1px solid var(--border);border-radius:6px"></div>
+        </div>
+        <div class="hub-card">
+          <div class="hub-card-head"><div class="hub-card-title">结构化数据</div><div class="hub-card-sub">拉新 / 召回 · 昨日同期 / 今日 · 环比</div></div>
+          <div id="hkTable" style="overflow-x:auto"></div>
         </div>
       </section>
 
@@ -556,8 +586,9 @@
 <script src="tm-hourly.js?v=20261224"></script>
 <script src="kg-hourly.js?v=20261224"></script>
 <script src="xm-hourly.js?v=20261224e"></script>
+<script src="hk-hourly.js?v=20261224f"></script>
 <script src="app.js"></script>
 <script src="hub-snapshot.js?v=20261223b"></script>
-<script src="hub.js?v=20261224e"></script>
+<script src="hub.js?v=20261224f"></script>
 </body>
 </html>

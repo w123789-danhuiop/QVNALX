@@ -443,6 +443,67 @@
       <th class="num">实时次留率</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
   }
 
+  const HK_HOURS = [10, 14, 16, 18, 22];
+  function hkNum(v, dec) {
+    if (v === null || v === undefined) return '-';
+    return Number(v).toLocaleString('zh-CN', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 });
+  }
+  function hkEnv(v) {
+    if (v === null || v === undefined) return '-';
+    return (Number(v) >= 0 ? '+' : '') + Number(v).toFixed(2) + '%';
+  }
+  function renderHkHourly() {
+    crumb(['项目-荣耀', '酷狗直播', '时报']);
+    const HK = window.HK_HOURLY || {};
+    const dates = Object.keys(HK.dates || {}).sort().reverse();
+    if (!dates.length) {
+      $('#hkSub').textContent = '暂无时报数据';
+      $('#hkCaliber').textContent = '';
+      $('#hkHours').innerHTML = '';
+      $('#hkImage').removeAttribute('src');
+      $('#hkTable').innerHTML = '<div class="hub-empty"><b>暂无时报数据</b>运行 tools/hk_hourly.py 后自动生成</div>';
+      return;
+    }
+    if (!state.hkDate || !dates.includes(state.hkDate)) state.hkDate = HK.latest_date || dates[0];
+    const day = HK.dates[state.hkDate];
+    const okHours = HK_HOURS.filter(h => day.nodes && day.nodes[String(h)] && day.nodes[String(h)].status !== 'pending');
+    if (!state.hkHour || !HK_HOURS.includes(state.hkHour)) state.hkHour = HK.latest_hour || okHours[okHours.length - 1] || HK_HOURS[0];
+    $('#hkDate').innerHTML = dates.map(d => `<option value="${esc(d)}"${d === state.hkDate ? ' selected' : ''}>${esc(d)}</option>`).join('');
+    $('#hkHours').innerHTML = HK_HOURS.map(h => {
+      const has = !!(day.nodes && day.nodes[String(h)] && day.nodes[String(h)].status !== 'pending');
+      return `<button class="hub-tab${h === state.hkHour ? ' active' : ''}" data-hkh="${h}"${has ? '' : ' disabled style="opacity:.45;cursor:not-allowed"'}>${h}点</button>`;
+    }).join('');
+    $('#hkCaliber').textContent = day.caliber || HK.caliber || '';
+    const node = (day.nodes || {})[String(state.hkHour)];
+    if (!node || !node.image) {
+      $('#hkSub').textContent = `${state.hkDate} ${state.hkHour}点 尚未到达或未出数`;
+      $('#hkImage').removeAttribute('src');
+      $('#hkTable').innerHTML = '<div class="hub-empty"><b>该时点暂无数据</b>10 / 14 / 16 / 18 / 22 点自动出图</div>';
+      return;
+    }
+    const hh = String(node.hour || state.hkHour).padStart(2, '0');
+    $('#hkSub').textContent = `统计时段 ${state.hkDate} 00:00~${hh}:00（今日 vs 昨日同期）`;
+    $('#hkImgSub').textContent = `统计日 ${state.hkDate} · ${hh}点 · 推送至飞书群「去哪数据」`;
+    $('#hkImage').src = node.image + '?v=' + encodeURIComponent((HK.generated_at || '').replace(/[^0-9]/g, ''));
+    if (node.status === 'image_only' || !(node.accounts || []).length) {
+      $('#hkTable').innerHTML = '<div class="hub-empty"><b>历史时点仅存图卡</b>明细数据自接入中台起逐时点累积</div>';
+      return;
+    }
+    const rows = (node.accounts || []).map(a => {
+      const t = a.today || {}, y = a.yesterday_same_period || {}, m = a.mom || {};
+      return `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.advertiser_id)}</td><td class="num">${hkNum(a.budget, 2)}</td>` +
+        [hkNum(y.cost, 2), hkNum(t.cost, 2), hkEnv(m.cost),
+         hkNum(y.activate), hkNum(t.activate), hkEnv(m.activate),
+         hkNum(y.paid), hkNum(t.paid), hkEnv(m.paid)].map(c => `<td class="num">${esc(c)}</td>`).join('') + '</tr>';
+    });
+    $('#hkTable').innerHTML = `<table class="hub-table wide"><thead><tr>
+      <th>投放类型</th><th>账户ID</th><th class="num">日预算</th>
+      <th class="num">昨日同期消耗</th><th class="num">今日消耗</th><th class="num">消耗环比</th>
+      <th class="num">昨日同期激活</th><th class="num">今日激活</th><th class="num">激活环比</th>
+      <th class="num">昨日同期付费</th><th class="num">今日付费</th><th class="num">付费环比</th>
+      </tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  }
+
   const QUNAR_MAP = {
     'qunar-daily': 'daily', 'qunar-weekly': 'weekly', 'qunar-hourly': 'hourly',
     'qunar-balance': 'balance', 'qunar-bid': 'bid'
@@ -477,17 +538,18 @@
       return;
     }
     if (nav === 'qunar') { go('qunar-daily'); return; }
-    const OVERVIEW_PROJ = { 'tm-overview': 'tencent-map', 'kg-overview': 'kugou-vivo', 'xm-overview': 'ximalaya-vivo' };
-    if (nav === 'project' && (arg === 'tencent-map' || arg === 'kugou-vivo' || arg === 'ximalaya-vivo')) {
-      go(arg === 'tencent-map' ? 'tm-overview' : arg === 'kugou-vivo' ? 'kg-overview' : 'xm-overview'); return;
+    const OVERVIEW_PROJ = { 'tm-overview': 'tencent-map', 'kg-overview': 'kugou-vivo', 'xm-overview': 'ximalaya-vivo', 'hk-overview': 'kugou-honor' };
+    if (nav === 'project' && (arg === 'tencent-map' || arg === 'kugou-vivo' || arg === 'ximalaya-vivo' || arg === 'kugou-honor')) {
+      go(arg === 'tencent-map' ? 'tm-overview' : arg === 'kugou-vivo' ? 'kg-overview' : arg === 'ximalaya-vivo' ? 'xm-overview' : 'hk-overview'); return;
     }
-    if (nav === 'tm-overview' || nav === 'kg-overview' || nav === 'xm-overview') {
+    if (nav === 'tm-overview' || nav === 'kg-overview' || nav === 'xm-overview' || nav === 'hk-overview') {
       state.curProject = OVERVIEW_PROJ[nav];
       $('#hub-page-project').style.display = '';
       renderProject('总览');
     } else if (nav === 'tm-hourly') { $('#hub-page-tm-hourly').style.display = ''; renderTmHourly(); }
     else if (nav === 'kg-hourly') { $('#hub-page-kg-hourly').style.display = ''; renderKgHourly(); }
     else if (nav === 'xm-hourly') { $('#hub-page-xm-hourly').style.display = ''; renderXmHourly(); }
+    else if (nav === 'hk-hourly') { $('#hub-page-hk-hourly').style.display = ''; renderHkHourly(); }
     else if (nav === 'project') { state.curProject = arg || state.curProject; $('#hub-page-project').style.display = ''; renderProject(); }
     else if (nav === 'platform') { state.curPlatform = arg || state.curPlatform; $('#hub-page-platform').style.display = ''; renderPlatform(); }
     else if (nav === 'overview') { $('#hub-page-overview').style.display = ''; renderOverview(); }
@@ -518,6 +580,11 @@
     $('#xmHours').addEventListener('click', e => {
       const b = e.target.closest('[data-xmh]');
       if (b && !b.disabled) { state.xmHour = Number(b.dataset.xmh); renderXmHourly(); }
+    });
+    $('#hkDate').addEventListener('change', e => { state.hkDate = e.target.value; renderHkHourly(); });
+    $('#hkHours').addEventListener('click', e => {
+      const b = e.target.closest('[data-hkh]');
+      if (b && !b.disabled) { state.hkHour = Number(b.dataset.hkh); renderHkHourly(); }
     });
     $$('#top5Dim .hub-tab').forEach(b => b.addEventListener('click', () => {
       $$('#top5Dim .hub-tab').forEach(x => x.classList.remove('active'));
