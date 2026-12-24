@@ -3,237 +3,75 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>数据中台 · 多平台投放数据</title>
+<title>智能投放中台 · AI OPERATION PLATFORM</title>
 <link rel="stylesheet" href="styles.css">
-<link rel="stylesheet" href="hub.css?v=20261223b">
 </head>
 <body>
-<div class="hub-app">
-  <aside class="hub-sidebar">
-    <div class="hub-brand">
-      <div class="hub-brand-mark">数</div>
-      <div>
-        <div class="hub-brand-name">数据中台</div>
-        <div class="hub-brand-sub">多平台投放数据统一管理</div>
+<div class="app">
+  <!-- 左侧导航 -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">智</div>
+      <div class="brand-text">
+        <div class="brand-name">智能投放中台</div>
+        <div class="brand-en">AI OPERATION PLATFORM</div>
       </div>
     </div>
-    <nav class="hub-nav" id="hubNav">
-      <div class="hub-group">总览</div>
-      <div class="hub-nav-item active" data-nav="overview">总览</div>
 
-      <div class="hub-group">项目-vivo</div>
-      <div class="hub-nav-item" data-nav="qunar">去哪儿旅行</div>
-      <div class="hub-nav-item hub-nav-sub" data-nav="qunar-daily">日报周报</div>
-      <div class="hub-nav-item hub-nav-sub" data-nav="qunar-weekly">周报分析</div>
-      <div class="hub-nav-item hub-nav-sub" data-nav="qunar-hourly">去哪儿时报</div>
-      <div class="hub-nav-item hub-nav-sub" data-nav="qunar-balance">账户余额监控</div>
-      <div class="hub-nav-item hub-nav-sub" data-nav="qunar-bid">出价版位</div>
-      <div class="hub-nav-item" data-nav="project" data-project="tencent-map">腾讯地图</div>
-      <div class="hub-nav-item" data-nav="project" data-project="kugou-vivo">酷狗直播</div>
-      <div class="hub-nav-item" data-nav="project" data-project="ximalaya-vivo">喜马拉雅极速版</div>
-      <div class="hub-nav-item" data-nav="project" data-project="lanren">懒人听书</div>
+    <nav class="nav">
+      <div class="nav-group">
+        <div class="nav-group-title">工作台</div>
+        <div class="nav-item" data-page="overview">运营总览</div>
+        <div class="nav-item" data-page="review">复盘工作台</div>
+      </div>
 
-      <div class="hub-group">项目-荣耀</div>
-      <div class="hub-nav-item" data-nav="project" data-project="kugou-honor">酷狗直播</div>
+      <div class="nav-group">
+        <div class="nav-item" data-page="realtime">去哪儿数据</div>
+        <div class="nav-subgroup">
+          <div class="nav-item nav-sub active" data-page="daily">日报周报</div>
+          <div class="nav-item nav-sub" data-page="weekly">周报分析</div>
+          <div class="nav-item nav-sub" data-page="hourly">去哪儿时报</div>
+          <div class="nav-item nav-sub" data-page="balance">账户余额监控</div>
+          <div class="nav-item nav-sub" data-page="bid">出价版位</div>
+        </div>
+      </div>
 
-      <div class="hub-group">项目-华为</div>
-      <div class="hub-nav-item" data-nav="project" data-project="jiuyao-huawei">就要K歌</div>
+      <div class="nav-group">
+        <div class="nav-item" data-page="monthly">月维度分析</div>
+        <div class="nav-subgroup">
+          <div class="nav-item nav-sub" data-page="customer">客户数据</div>
+          <div class="nav-item nav-sub" data-page="huawei-daily">华为日报</div>
+          <div class="nav-item nav-sub" data-page="huawei-hourly">华为时分报</div>
+          <div class="nav-item nav-sub" data-page="ali-auction">阿里拍卖</div>
+          <div class="nav-item nav-sub" data-page="jd-parts">京东部件</div>
+        </div>
+      </div>
 
-      <div class="hub-group">我的平台</div>
-      <div class="hub-nav-item" data-nav="platform" data-platform="VIVO">VIVO</div>
-      <div class="hub-nav-item" data-nav="platform" data-platform="荣耀">荣耀</div>
-      <div class="hub-nav-item" data-nav="platform" data-platform="华为">华为</div>
+      <div class="nav-group">
+        <div class="nav-item" data-page="assets">资产管理</div>
+      </div>
 
-      <div class="hub-group">运营管理</div>
-      <div class="hub-nav-item" data-nav="sources">数据源管理</div>
-      <div class="hub-nav-item" data-nav="alerts">预警设置</div>
+      <div class="nav-group">
+        <div class="nav-group-title">管理中心</div>
+        <div class="nav-item" data-page="accounts">账户中心</div>
+        <div class="nav-item" data-page="monitor">监控中心</div>
+      </div>
     </nav>
-    <div class="hub-sidebar-foot" id="hubSideFoot">北京时间 · 数据保留两位小数</div>
+
+    <div class="sidebar-footer">v1.1 · 去哪儿真实数据</div>
   </aside>
-  <main class="hub-main">
-    <div class="hub-topbar">
-      <div class="hub-crumb" id="crumb">总览</div>
-      <div class="hub-topbar-right">
-        <span class="hub-badge" id="dataTag">统一口径</span>
-        <span>北京时间 <b id="hubClock"></b></span>
+
+  <!-- 主内容 -->
+  <main class="main">
+    <div class="topbar">
+      <div class="crumb" id="crumb">日报周报 <span class="crumb-sep">/</span> 去哪儿旅行</div>
+      <div class="topbar-right">
+        <span class="demo-tag" id="dataTag">去哪儿真实数据</span>
         <span class="avatar">OPER</span>
       </div>
     </div>
 
-    <div class="hub-content">
-      <!-- 总览 -->
-      <section id="hub-page-overview" class="hub-page">
-        <div class="hub-card">
-          <div class="hub-topstrip" id="ovTopStrip"></div>
-          <div class="hub-toolbar" style="margin-top:10px;margin-bottom:0">
-            <label style="font-size:12px;color:var(--muted)">项目</label>
-            <select id="ovProject" class="hub-select" style="min-width:210px"></select>
-            <span class="hub-card-sub" id="ovSourceText"></span>
-          </div>
-        </div>
-        <div class="hub-kpis" id="ovKpis"></div>
-        <div class="hub-grid2">
-          <div class="hub-card">
-            <div class="hub-card-head">
-              <div>
-                <div class="hub-card-title">Top 5 排行</div>
-                <div class="hub-card-sub" id="top5Sub">按最近完整日期统计</div>
-              </div>
-              <div style="display:flex;gap:8px;align-items:center">
-                <div class="hub-tabs" id="top5Dim">
-                  <button class="hub-tab active" data-dim="account">账户</button>
-                  <button class="hub-tab" data-dim="channel">渠道</button>
-                  <button class="hub-tab" data-dim="plan">计划</button>
-                </div>
-                <select id="top5Metric" class="hub-select">
-                  <option value="cost">按消耗</option>
-                  <option value="activate">按激活产出</option>
-                </select>
-              </div>
-            </div>
-            <div id="ovTop5"></div>
-          </div>
-          <div class="hub-card">
-            <div class="hub-card-head">
-              <div class="hub-card-title">今日待办 / 异常提醒</div>
-              <div class="hub-card-sub" id="todoSub">按严重程度排序</div>
-            </div>
-            <div id="ovTodos"></div>
-          </div>
-        </div>
-        <div class="hub-card">
-          <div class="hub-card-head">
-            <div class="hub-card-title">数据更新状态</div>
-            <div class="hub-card-sub">各平台与项目最近一次数据到哪天、有没有缺</div>
-          </div>
-          <div id="ovFreshness"></div>
-        </div>
-      </section>
-
-      <!-- 项目专属页（非去哪儿旅行） -->
-      <section id="hub-page-project" class="hub-page" style="display:none">
-        <div class="hub-card">
-          <div class="hub-card-head">
-            <div>
-              <div class="hub-card-title" id="projTitle">项目</div>
-              <div class="hub-card-sub" id="projSub">—</div>
-            </div>
-            <div class="hub-toolbar" style="margin:0">
-              <button class="hub-btn primary" data-nav="sources">上传数据</button>
-              <button class="hub-btn" data-nav="sources">配置采集</button>
-            </div>
-          </div>
-        </div>
-        <div class="hub-kpis" id="projKpis"></div>
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">近 14 日消耗与激活趋势</div><div class="hub-card-sub" id="projTrendSub"></div></div>
-          <div id="projTrend"></div>
-        </div>
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">数据明细</div><div class="hub-card-sub" id="projRowSub"></div></div>
-          <div id="projTable"></div>
-        </div>
-      </section>
-
-      <!-- 我的平台：每平台一个专属页 -->
-      <section id="hub-page-platform" class="hub-page" style="display:none">
-        <div class="hub-card">
-          <div class="hub-card-head">
-            <div>
-              <div class="hub-card-title" id="platTitle">平台</div>
-              <div class="hub-card-sub" id="platSub">只展示本平台数据与趋势</div>
-            </div>
-            <div id="platLinks" class="hub-toolbar" style="margin:0"></div>
-          </div>
-        </div>
-        <div class="hub-kpis" id="platKpis"></div>
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">近 30 日趋势</div><div class="hub-card-sub">按日 · 消耗与激活</div></div>
-          <div id="platTrend"></div>
-        </div>
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">账户数据</div><div class="hub-card-sub" id="platAccSub"></div></div>
-          <div id="platAccounts"></div>
-        </div>
-      </section>
-
-      <!-- 运营管理：数据源管理 -->
-      <section id="hub-page-sources" class="hub-page" style="display:none">
-        <div class="hub-alert-banner" id="staticNotice" style="display:none">
-          当前打开的是线上只读快照页。上传、列配置与采集设置请在本地中台 <a href="http://127.0.0.1:8765" style="color:inherit">http://127.0.0.1:8765</a> 操作。
-        </div>
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">上传数据</div><div class="hub-card-sub">同一业务键（平台 + 账号 + 日期 + 对象）覆盖写入，不累加；金额保留两位小数</div></div>
-          <div class="hub-form">
-            <label class="hub-field">文件（CSV / Excel）<input type="file" id="upFile" class="hub-input" accept=".csv,.xlsx,.xlsm"></label>
-            <label class="hub-field">平台
-              <select id="upPlatform" class="hub-select"><option>VIVO</option><option>荣耀</option><option>华为</option></select>
-            </label>
-            <label class="hub-field">项目
-              <select id="upProject" class="hub-select"></select>
-            </label>
-            <label class="hub-field">账户（表内无账户列时使用）<input id="upAccount" class="hub-input" placeholder="默认同项目名"></label>
-            <label class="hub-field">统计日期（表内无日期列时使用）<input type="date" id="upDate" class="hub-input"></label>
-            <button class="hub-btn primary" id="upSubmit">上传并入库</button>
-          </div>
-          <div style="margin-top:12px">
-            <label class="hub-field">列配置（JSON：标准字段 → 表格列名；留空自动识别）
-              <textarea id="upColumnMap" class="hub-textarea" placeholder='{"stat_date":"日期","account":"账户","cost":"消耗","activate":"激活"}'></textarea>
-            </label>
-            <div class="hub-note" id="upResult"></div>
-          </div>
-        </div>
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">列配置</div><div class="hub-card-sub">保存不同数据源的字段映射</div></div>
-          <div class="hub-form">
-            <label class="hub-field">数据源标识<input id="cfgKey" class="hub-input" placeholder="如：vivo-腾讯地图日报"></label>
-            <label class="hub-field">映射 JSON<input id="cfgMap" class="hub-input" placeholder='{"cost":"消耗","activate":"激活"}'></label>
-            <button class="hub-btn primary" id="cfgSave">保存列配置</button>
-          </div>
-          <div id="cfgList" style="margin-top:12px"></div>
-        </div>
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">本机登录态采集</div><div class="hub-card-sub">不弹窗抢焦点 · 登录失效仅提示「需要你点一下去登录」 · 抓完自动关浏览器</div></div>
-          <div id="collectorTable"></div>
-        </div>
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">上传记录</div><div class="hub-card-sub" id="uploadCount"></div></div>
-          <div id="uploadTable"></div>
-        </div>
-      </section>
-
-      <!-- 运营管理：预警设置 -->
-      <section id="hub-page-alerts" class="hub-page" style="display:none">
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">预警设置</div><div class="hub-card-sub">命中后在总览「今日待办 / 异常提醒」按严重程度排序展示</div></div>
-          <div class="hub-form">
-            <label class="hub-field">规则名称<input id="alName" class="hub-input" placeholder="如：激活成本超线"></label>
-            <label class="hub-field">指标
-              <select id="alMetric" class="hub-select"><option value="cpa">激活成本</option><option value="cac">新客成本</option><option value="balance">账户余额</option><option value="cost">消耗</option><option value="activate">激活量</option></select>
-            </label>
-            <label class="hub-field">条件
-              <select id="alOp" class="hub-select"><option value=">">大于</option><option value="<">小于</option></select>
-            </label>
-            <label class="hub-field">阈值<input type="number" step="0.01" id="alThreshold" class="hub-input" value="30"></label>
-            <label class="hub-field">级别
-              <select id="alLevel" class="hub-select"><option value="warning">提示</option><option value="critical">严重</option></select>
-            </label>
-            <label class="hub-field">跳转页面
-              <select id="alTarget" class="hub-select"><option value="overview">总览</option><option value="qunar-balance">账户余额监控</option><option value="sources">数据源管理</option></select>
-            </label>
-            <button class="hub-btn primary" id="alAdd">新增规则</button>
-          </div>
-        </div>
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">当前规则</div></div>
-          <div id="alTable"></div>
-        </div>
-        <div class="hub-card">
-          <div class="hub-card-head"><div class="hub-card-title">核心指标卡涨跌方向</div><div class="hub-card-sub">成本类默认「降了算好」，可逐卡切换，设置保存在本机</div></div>
-          <div id="dirTable"></div>
-        </div>
-      </section>
-
+    <div class="content">
       <!-- ============ 周报分析页（去哪儿真实数据）============ -->
       <section class="page" id="page-weekly" style="display:none">
         <section class="card weekly-filter-card">
@@ -392,7 +230,6 @@
         </section>
       </section>
 
-      <div id="legacyNav">
       <!-- ============ 月维度分析页（示意数据）============ -->
       <section class="page" id="page-monthly" style="display:none">
       <!-- 顶部图表区 -->
@@ -438,21 +275,23 @@
         </div>
       </section>
       </section><!-- /page-monthly -->
-        <div class="nav-item" data-page="daily">日报周报</div>
-        <div class="nav-item" data-page="weekly">周报分析</div>
-        <div class="nav-item" data-page="hourly">去哪儿时报</div>
-        <div class="nav-item" data-page="balance">账户余额监控</div>
-        <div class="nav-item" data-page="bid">出价版位</div>
-        <div class="nav-item" data-page="monthly">月维度分析</div>
-      </div>
     </div>
   </main>
 </div>
 
+<!-- 完整明细弹窗 -->
 <div class="modal-mask" id="modalMask">
   <div class="modal">
-    <div class="modal-head"><span>完整明细 · <span id="modalMonth"></span></span><button id="modalClose" class="modal-close">×</button></div>
-    <div class="modal-body"><table class="data-table compact" id="detailTable"><thead><tr id="detailHead"></tr></thead><tbody id="detailBody"></tbody></table></div>
+    <div class="modal-head">
+      <span>完整明细 · <span id="modalMonth"></span></span>
+      <button id="modalClose" class="modal-close">×</button>
+    </div>
+    <div class="modal-body">
+      <table class="data-table compact" id="detailTable">
+        <thead><tr id="detailHead"></tr></thead>
+        <tbody id="detailBody"></tbody>
+      </table>
+    </div>
   </div>
 </div>
 
@@ -464,7 +303,5 @@
 <script src="qunar-balance.js"></script>
 <script src="qunar-plan-bid.js"></script>
 <script src="app.js"></script>
-<script src="hub-snapshot.js?v=20261223b"></script>
-<script src="hub.js?v=20261223b"></script>
 </body>
 </html>
