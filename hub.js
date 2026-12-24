@@ -388,7 +388,7 @@
       <th class="num">t-1实时次留率</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
   }
 
-  const XM_HOURS = [10, 12, 14, 16, 18, 20, 22];
+  const XM_HOURS = [10, 14, 16, 18];
   function renderXmHourly() {
     crumb(['项目-vivo', '喜马拉雅极速版', '时报']);
     const XM = window.XM_HOURLY || {};
@@ -415,12 +415,12 @@
     if (!node || node.status !== 'ok') {
       $('#xmSub').textContent = `${state.xmDate} ${state.xmHour}点 尚未到达或未出数`;
       $('#xmImage').removeAttribute('src');
-      $('#xmTable').innerHTML = '<div class="hub-empty"><b>该时点暂无数据</b>10 / 12 / 14 / 16 / 18 / 20 / 22 点自动出图</div>';
+      $('#xmTable').innerHTML = '<div class="hub-empty"><b>该时点暂无数据</b>10 / 14 / 16 / 18 点自动出图</div>';
       return;
     }
     const hh = String(node.hour).padStart(2, '0');
     $('#xmSub').textContent = `统计时段 ${state.xmDate} 00:00~${hh}:00（同比上周同日 · 环比昨日同时段）` + (node.note ? ' · ' + node.note : '');
-    $('#xmImgSub').textContent = `统计日 ${state.xmDate} · ${hh}点 · 出价 ${node.bid || '—'} · 与钉钉群推送样式一致`;
+    $('#xmImgSub').textContent = `统计日 ${state.xmDate} · ${hh}点 · 出价 ${node.bid || '—'} · 推送至飞书群「去哪数据」`;
     $('#xmImage').src = node.image + '?v=' + encodeURIComponent((XM.generated_at || '').replace(/[^0-9]/g, ''));
     const rows = [];
     (node.rows || []).forEach((r, idx) => {
