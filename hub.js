@@ -264,6 +264,71 @@
       '<div class="hub-note">在总览每张核心指标卡右上角可单独切换「升为好 / 降为好」，设置保存在浏览器本地。</div>';
   }
 
+  const TM_HOURS = [10, 14, 16, 17, 18, 22];
+  function tmFmtInt(v) { return (v === null || v === undefined) ? '—' : Math.round(Number(v)).toLocaleString('zh-CN'); }
+  function tmFmtDec(v) { return (v === null || v === undefined) ? '—' : Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function tmFmtPct(v) { return (v === null || v === undefined) ? '—' : (Number(v) * 100).toFixed(2) + '%'; }
+  function tmFmtEnv(v) { return (v === null || v === undefined) ? '—' : (Number(v) * 100 >= 0 ? '+' : '') + (Number(v) * 100).toFixed(2) + '%'; }
+
+  function renderTmHourly() {
+    crumb(['项目-vivo', '腾讯地图', '时报']);
+    const TM = window.TM_HOURLY || {};
+    const dates = Object.keys(TM.dates || {}).sort().reverse();
+    const dSel = $('#tmDate');
+    if (!dates.length) {
+      $('#tmSub').textContent = '暂无时报数据';
+      $('#tmCaliber').textContent = '';
+      $('#tmHours').innerHTML = '';
+      $('#tmImage').removeAttribute('src');
+      $('#tmTable').innerHTML = '<div class="hub-empty"><b>暂无时报数据</b>运行 tools/tm_hourly.py 后自动生成</div>';
+      return;
+    }
+    if (!state.tmDate || !dates.includes(state.tmDate)) state.tmDate = TM.latest_date || dates[0];
+    const day = TM.dates[state.tmDate];
+    const okHours = TM_HOURS.filter(h => day.nodes && day.nodes[String(h)] && day.nodes[String(h)].status === 'ok');
+    if (!state.tmHour || !TM_HOURS.includes(state.tmHour)) state.tmHour = TM.latest_hour || okHours[okHours.length - 1] || TM_HOURS[0];
+    dSel.innerHTML = dates.map(d => `<option value="${esc(d)}"${d === state.tmDate ? ' selected' : ''}>${esc(d)}</option>`).join('');
+    $('#tmHours').innerHTML = TM_HOURS.map(h => {
+      const has = !!(day.nodes && day.nodes[String(h)] && day.nodes[String(h)].status === 'ok');
+      return `<button class="hub-tab${h === state.tmHour ? ' active' : ''}" data-tmh="${h}"${has ? '' : ' disabled style="opacity:.45;cursor:not-allowed"'}>${h}点</button>`;
+    }).join('');
+    $('#tmCaliber').textContent = day.caliber || TM.caliber || '';
+    const node = (day.nodes || {})[String(state.tmHour)];
+    if (!node || node.status !== 'ok') {
+      $('#tmSub').textContent = `${state.tmDate} ${state.tmHour}点 尚未到达或未出数`;
+      $('#tmImage').removeAttribute('src');
+      $('#tmTable').innerHTML = '<div class="hub-empty"><b>该时点暂无数据</b>10 / 14 / 16 / 17 / 18 / 22 点自动出图</div>';
+      return;
+    }
+    $('#tmSub').textContent = `统计时段 ${state.tmDate} 00:00~${String(node.hour).padStart(2, '0')}:00（环比昨日同时段）` + (node.note ? ' · ' + node.note : '');
+    $('#tmImgSub').textContent = `统计日 ${state.tmDate} · ${String(node.hour).padStart(2, '0')}点 · 与飞书群推送样式一致`;
+    $('#tmImage').src = node.image + '?v=' + encodeURIComponent((TM.generated_at || '').replace(/[^0-9]/g, ''));
+    const rows = [];
+    (node.blocks || []).forEach(b => {
+      [['y', ''], ['t', ''], ['env', '环比']].forEach(([k, tag]) => {
+        const r = k === 'env' ? b.env : b[k];
+        const isEnv = k === 'env';
+        const base = isEnv ? b.t : r;
+        const dt = isEnv ? '环比' : (r.date || '').replace(/-/g, '/');
+        const hour = isEnv ? '' : String(node.hour).padStart(2, '0');
+        const name = isEnv ? b.label : b.name;
+        const cells = isEnv
+          ? [tmFmtEnv(r.show), tmFmtEnv(r.download), tmFmtEnv(r.spent), tmFmtEnv(r.dl_cost),
+             tmFmtEnv(r.back_activate), tmFmtEnv(r.act_cost), tmFmtEnv(r.retain),
+             tmFmtEnv(r.denom), tmFmtEnv(r.rate)]
+          : [tmFmtInt(r.show), tmFmtInt(r.download), tmFmtDec(r.spent), tmFmtDec(r.dl_cost),
+             tmFmtInt(r.back_activate), tmFmtDec(r.act_cost), tmFmtInt(r.retain),
+             tmFmtInt(r.denom), tmFmtPct(r.rate)];
+        rows.push(`<tr class="${isEnv ? 'hub-env-row' : ''}"><td>${esc(dt)}</td><td>${esc(hour)}</td><td><b>${esc(name)}</b></td>${cells.map(c => `<td class="num">${esc(c)}</td>`).join('')}</tr>`);
+      });
+    });
+    $('#tmTable').innerHTML = `<table class="hub-table"><thead><tr>
+      <th>日期</th><th>时间</th><th>账户</th><th class="num">曝光</th><th class="num">下载</th>
+      <th class="num">消耗</th><th class="num">下载均价</th><th class="num">回传激活</th>
+      <th class="num">回传激活成本</th><th class="num">留存</th><th class="num">昨日总激活</th>
+      <th class="num">t-1实时次留率</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  }
+
   const QUNAR_MAP = {
     'qunar-daily': 'daily', 'qunar-weekly': 'weekly', 'qunar-hourly': 'hourly',
     'qunar-balance': 'balance', 'qunar-bid': 'bid'
@@ -298,7 +363,8 @@
       return;
     }
     if (nav === 'qunar') { go('qunar-daily'); return; }
-    if (nav === 'project') { state.curProject = arg || state.curProject; $('#hub-page-project').style.display = ''; renderProject(); }
+    if (nav === 'tm-hourly') { $('#hub-page-tm-hourly').style.display = ''; renderTmHourly(); }
+    else if (nav === 'project') { state.curProject = arg || state.curProject; $('#hub-page-project').style.display = ''; renderProject(); }
     else if (nav === 'platform') { state.curPlatform = arg || state.curPlatform; $('#hub-page-platform').style.display = ''; renderPlatform(); }
     else if (nav === 'overview') { $('#hub-page-overview').style.display = ''; renderOverview(); }
     else if (nav === 'sources') { $('#hub-page-sources').style.display = ''; renderSources(); }
@@ -313,6 +379,11 @@
       if (!el.closest('#hubNav')) el.addEventListener('click', () => go(el.dataset.nav));
     });
     $('#ovProject').addEventListener('change', e => { state.project = e.target.value; renderOverview(); });
+    $('#tmDate').addEventListener('change', e => { state.tmDate = e.target.value; renderTmHourly(); });
+    $('#tmHours').addEventListener('click', e => {
+      const b = e.target.closest('[data-tmh]');
+      if (b && !b.disabled) { state.tmHour = Number(b.dataset.tmh); renderTmHourly(); }
+    });
     $$('#top5Dim .hub-tab').forEach(b => b.addEventListener('click', () => {
       $$('#top5Dim .hub-tab').forEach(x => x.classList.remove('active'));
       b.classList.add('active'); state.top5Dim = b.dataset.dim; renderTop5((DATA.overview || {})[state.project] || {});
