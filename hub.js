@@ -388,6 +388,61 @@
       <th class="num">t-1实时次留率</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
   }
 
+  const XM_HOURS = [10, 12, 14, 16, 18, 20, 22];
+  function renderXmHourly() {
+    crumb(['项目-vivo', '喜马拉雅极速版', '时报']);
+    const XM = window.XM_HOURLY || {};
+    const dates = Object.keys(XM.dates || {}).sort().reverse();
+    if (!dates.length) {
+      $('#xmSub').textContent = '暂无时报数据';
+      $('#xmCaliber').textContent = '';
+      $('#xmHours').innerHTML = '';
+      $('#xmImage').removeAttribute('src');
+      $('#xmTable').innerHTML = '<div class="hub-empty"><b>暂无时报数据</b>运行 tools/xm_hourly.py 后自动生成</div>';
+      return;
+    }
+    if (!state.xmDate || !dates.includes(state.xmDate)) state.xmDate = XM.latest_date || dates[0];
+    const day = XM.dates[state.xmDate];
+    const okHours = XM_HOURS.filter(h => day.nodes && day.nodes[String(h)] && day.nodes[String(h)].status === 'ok');
+    if (!state.xmHour || !XM_HOURS.includes(state.xmHour)) state.xmHour = XM.latest_hour || okHours[okHours.length - 1] || XM_HOURS[0];
+    $('#xmDate').innerHTML = dates.map(d => `<option value="${esc(d)}"${d === state.xmDate ? ' selected' : ''}>${esc(d)}</option>`).join('');
+    $('#xmHours').innerHTML = XM_HOURS.map(h => {
+      const has = !!(day.nodes && day.nodes[String(h)] && day.nodes[String(h)].status === 'ok');
+      return `<button class="hub-tab${h === state.xmHour ? ' active' : ''}" data-xmh="${h}"${has ? '' : ' disabled style="opacity:.45;cursor:not-allowed"'}>${h}点</button>`;
+    }).join('');
+    $('#xmCaliber').textContent = day.caliber || XM.caliber || '';
+    const node = (day.nodes || {})[String(state.xmHour)];
+    if (!node || node.status !== 'ok') {
+      $('#xmSub').textContent = `${state.xmDate} ${state.xmHour}点 尚未到达或未出数`;
+      $('#xmImage').removeAttribute('src');
+      $('#xmTable').innerHTML = '<div class="hub-empty"><b>该时点暂无数据</b>10 / 12 / 14 / 16 / 18 / 20 / 22 点自动出图</div>';
+      return;
+    }
+    const hh = String(node.hour).padStart(2, '0');
+    $('#xmSub').textContent = `统计时段 ${state.xmDate} 00:00~${hh}:00（同比上周同日 · 环比昨日同时段）` + (node.note ? ' · ' + node.note : '');
+    $('#xmImgSub').textContent = `统计日 ${state.xmDate} · ${hh}点 · 出价 ${node.bid || '—'} · 与钉钉群推送样式一致`;
+    $('#xmImage').src = node.image + '?v=' + encodeURIComponent((XM.generated_at || '').replace(/[^0-9]/g, ''));
+    const rows = [];
+    (node.rows || []).forEach((r, idx) => {
+      const bidCell = idx === 0 ? `<td rowspan="${node.rows.length}" style="vertical-align:middle;text-align:center"><b>${esc(node.bid || '—')}</b></td>` : '';
+      rows.push(`<tr><td>${esc(r.date)}</td><td>${esc(hh)}</td>${bidCell}` +
+        [tmFmtDec(r.spent), tmFmtInt(r.show), tmFmtInt(r.download), tmFmtDec(r.dl_cost),
+         tmFmtPct(r.dl_rate), tmFmtInt(r.back_activate), tmFmtDec(r.act_cost),
+         tmFmtInt(r.retain), tmFmtPct(r.rate)].map(c => `<td class="num">${esc(c)}</td>`).join('') + '</tr>');
+    });
+    [['同比', node.tb || {}], ['环比', node.hb || {}]].forEach(([label, e]) => {
+      rows.push(`<tr class="hub-env-row"><td><b>${label}</b></td><td></td><td></td>` +
+        [tmFmtEnv(e.spent), tmFmtEnv(e.show), tmFmtEnv(e.download), tmFmtEnv(e.dl_cost),
+         tmFmtEnv(e.dl_rate), tmFmtEnv(e.back_activate), tmFmtEnv(e.act_cost),
+         tmFmtEnv(e.retain), tmFmtEnv(e.rate)].map(c => `<td class="num">${esc(c)}</td>`).join('') + '</tr>');
+    });
+    $('#xmTable').innerHTML = `<table class="hub-table wide"><thead><tr>
+      <th>日期</th><th>时间</th><th>出价</th><th class="num">账户消费</th><th class="num">曝光量</th>
+      <th class="num">下载量</th><th class="num">下载成本</th><th class="num">下载率</th>
+      <th class="num">激活量</th><th class="num">激活成本</th><th class="num">实时次留</th>
+      <th class="num">实时次留率</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  }
+
   const QUNAR_MAP = {
     'qunar-daily': 'daily', 'qunar-weekly': 'weekly', 'qunar-hourly': 'hourly',
     'qunar-balance': 'balance', 'qunar-bid': 'bid'
@@ -422,27 +477,24 @@
       return;
     }
     if (nav === 'qunar') { go('qunar-daily'); return; }
-    if (nav === 'project' && (arg === 'tencent-map' || arg === 'kugou-vivo')) {
-      go(arg === 'tencent-map' ? 'tm-overview' : 'kg-overview'); return;
+    const OVERVIEW_PROJ = { 'tm-overview': 'tencent-map', 'kg-overview': 'kugou-vivo', 'xm-overview': 'ximalaya-vivo' };
+    if (nav === 'project' && (arg === 'tencent-map' || arg === 'kugou-vivo' || arg === 'ximalaya-vivo')) {
+      go(arg === 'tencent-map' ? 'tm-overview' : arg === 'kugou-vivo' ? 'kg-overview' : 'xm-overview'); return;
     }
-    if (nav === 'tm-overview') {
-      state.curProject = 'tencent-map';
-      $('#hub-page-project').style.display = '';
-      renderProject('总览');
-    } else if (nav === 'kg-overview') {
-      state.curProject = 'kugou-vivo';
+    if (nav === 'tm-overview' || nav === 'kg-overview' || nav === 'xm-overview') {
+      state.curProject = OVERVIEW_PROJ[nav];
       $('#hub-page-project').style.display = '';
       renderProject('总览');
     } else if (nav === 'tm-hourly') { $('#hub-page-tm-hourly').style.display = ''; renderTmHourly(); }
     else if (nav === 'kg-hourly') { $('#hub-page-kg-hourly').style.display = ''; renderKgHourly(); }
+    else if (nav === 'xm-hourly') { $('#hub-page-xm-hourly').style.display = ''; renderXmHourly(); }
     else if (nav === 'project') { state.curProject = arg || state.curProject; $('#hub-page-project').style.display = ''; renderProject(); }
     else if (nav === 'platform') { state.curPlatform = arg || state.curPlatform; $('#hub-page-platform').style.display = ''; renderPlatform(); }
     else if (nav === 'overview') { $('#hub-page-overview').style.display = ''; renderOverview(); }
     else if (nav === 'sources') { $('#hub-page-sources').style.display = ''; renderSources(); }
     else if (nav === 'alerts') { $('#hub-page-alerts').style.display = ''; renderAlerts(); }
-    const target = (nav === 'tm-overview' || nav === 'kg-overview')
-      ? 'project=' + (nav === 'tm-overview' ? 'tencent-map' : 'kugou-vivo') : nav;
-    history.replaceState(null, '', '#' + target + (arg && nav !== 'tm-overview' && nav !== 'kg-overview' ? '=' + encodeURIComponent(arg) : ''));
+    const target = OVERVIEW_PROJ[nav] ? 'project=' + OVERVIEW_PROJ[nav] : nav;
+    history.replaceState(null, '', '#' + target + (arg && !OVERVIEW_PROJ[nav] ? '=' + encodeURIComponent(arg) : ''));
     window.scrollTo(0, 0);
   }
 
@@ -461,6 +513,11 @@
     $('#kgHours').addEventListener('click', e => {
       const b = e.target.closest('[data-kgh]');
       if (b && !b.disabled) { state.kgHour = Number(b.dataset.kgh); renderKgHourly(); }
+    });
+    $('#xmDate').addEventListener('change', e => { state.xmDate = e.target.value; renderXmHourly(); });
+    $('#xmHours').addEventListener('click', e => {
+      const b = e.target.closest('[data-xmh]');
+      if (b && !b.disabled) { state.xmHour = Number(b.dataset.xmh); renderXmHourly(); }
     });
     $$('#top5Dim .hub-tab').forEach(b => b.addEventListener('click', () => {
       $$('#top5Dim .hub-tab').forEach(x => x.classList.remove('active'));

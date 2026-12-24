@@ -35,6 +35,8 @@
       <div class="hub-nav-item hub-nav-sub" data-nav="kg-overview">总览</div>
       <div class="hub-nav-item hub-nav-sub" data-nav="kg-hourly">时报</div>
       <div class="hub-nav-item" data-nav="project" data-project="ximalaya-vivo">喜马拉雅极速版</div>
+      <div class="hub-nav-item hub-nav-sub" data-nav="xm-overview">总览</div>
+      <div class="hub-nav-item hub-nav-sub" data-nav="xm-hourly">时报</div>
       <div class="hub-nav-item" data-nav="project" data-project="lanren">懒人听书</div>
 
       <div class="hub-group">项目-荣耀</div>
@@ -167,6 +169,34 @@
         <div class="hub-card">
           <div class="hub-card-head"><div class="hub-card-title">结构化数据</div><div class="hub-card-sub">拉新 / 召回 · 前一日 · 当日 · 环比 · 投放时段 / 预算</div></div>
           <div id="kgTable" style="overflow-x:auto"></div>
+        </div>
+      </section>
+
+      <!-- 喜马拉雅极速版 · 时报 -->
+      <section id="hub-page-xm-hourly" class="hub-page" style="display:none">
+        <div class="hub-card">
+          <div class="hub-card-head">
+            <div>
+              <div class="hub-card-title">喜马拉雅极速版 · VIVO渠道 时报</div>
+              <div class="hub-card-sub" id="xmSub">统计时段 00:00~10:00（同比上周同日 · 环比昨日同时段）</div>
+            </div>
+            <div class="hub-toolbar" style="margin:0">
+              <select id="xmDate" class="hub-select"></select>
+              <div class="hub-tabs" id="xmHours"></div>
+            </div>
+          </div>
+          <div class="hub-note" id="xmCaliber"></div>
+        </div>
+        <div class="hub-card">
+          <div class="hub-card-head">
+            <div class="hub-card-title">时报图卡</div>
+            <div class="hub-card-sub" id="xmImgSub">与钉钉群推送样式一致</div>
+          </div>
+          <div style="overflow-x:auto"><img id="xmImage" alt="喜马拉雅极速版VIVO渠道时报" style="max-width:100%;display:block;border:1px solid var(--border);border-radius:6px"></div>
+        </div>
+        <div class="hub-card">
+          <div class="hub-card-head"><div class="hub-card-title">结构化数据</div><div class="hub-card-sub">上周同日 / 昨日 / 今日 · 同比 / 环比 · 出价</div></div>
+          <div id="xmTable" style="overflow-x:auto"></div>
         </div>
       </section>
 
@@ -525,8 +555,9 @@
 <script src="qunar-plan-bid.js"></script>
 <script src="tm-hourly.js?v=20261224"></script>
 <script src="kg-hourly.js?v=20261224"></script>
+<script src="xm-hourly.js?v=20261224"></script>
 <script src="app.js"></script>
 <script src="hub-snapshot.js?v=20261223b"></script>
-<script src="hub.js?v=20261224c"></script>
+<script src="hub.js?v=20261224d"></script>
 </body>
 </html>
