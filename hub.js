@@ -177,10 +177,68 @@
         <td class="hub-card-sub">${esc(r.source || '—')}</td></tr>`).join('') + '</tbody></table>';
   }
 
-  function renderProject() {
+  function renderKgHourly() {
+    crumb(['项目-vivo', '酷狗直播', '时报']);
+    const KG = window.KG_HOURLY || {};
+    const dates = Object.keys(KG.dates || {}).sort().reverse();
+    const dSel = $('#kgDate');
+    if (!dates.length) {
+      $('#kgSub').textContent = '暂无时报数据';
+      $('#kgCaliber').textContent = '';
+      $('#kgHours').innerHTML = '';
+      $('#kgImage').removeAttribute('src');
+      $('#kgTable').innerHTML = '<div class="hub-empty"><b>暂无时报数据</b>运行 tools/kg_hourly.py 后自动生成</div>';
+      return;
+    }
+    if (!state.kgDate || !dates.includes(state.kgDate)) state.kgDate = KG.latest_date || dates[0];
+    const day = KG.dates[state.kgDate];
+    const okHours = KG_HOURS.filter(h => day.nodes && day.nodes[String(h)] && day.nodes[String(h)].status === 'ok');
+    if (!state.kgHour || !KG_HOURS.includes(state.kgHour)) state.kgHour = KG.latest_hour || okHours[okHours.length - 1] || KG_HOURS[0];
+    dSel.innerHTML = dates.map(d => `<option value="${esc(d)}"${d === state.kgDate ? ' selected' : ''}>${esc(d)}</option>`).join('');
+    $('#kgHours').innerHTML = KG_HOURS.map(h => {
+      const has = !!(day.nodes && day.nodes[String(h)] && day.nodes[String(h)].status === 'ok');
+      return `<button class="hub-tab${h === state.kgHour ? ' active' : ''}" data-kgh="${h}"${has ? '' : ' disabled style="opacity:.45;cursor:not-allowed"'}>${h}点</button>`;
+    }).join('');
+    $('#kgCaliber').textContent = day.caliber || KG.caliber || '';
+    const node = (day.nodes || {})[String(state.kgHour)];
+    if (!node || node.status !== 'ok') {
+      $('#kgSub').textContent = `${state.kgDate} ${state.kgHour}点 尚未到达或未出数`;
+      $('#kgImage').removeAttribute('src');
+      $('#kgTable').innerHTML = '<div class="hub-empty"><b>该时点暂无数据</b>10 / 14 / 18 / 22 点自动出图</div>';
+      return;
+    }
+    const hh = String(state.kgHour).padStart(2, '0');
+    $('#kgSub').textContent = `统计区间 ${state.kgDate} 00:00~${hh}:00（不含 ${hh} 点时段，环比前一日同时段）`;
+    $('#kgImgSub').textContent = `统计日 ${state.kgDate} · ${hh}点 · 与钉钉群推送样式一致`;
+    $('#kgImage').src = node.image + '?v=' + encodeURIComponent((KG.generated_at || '').replace(/[^0-9]/g, ''));
+    const rows = [];
+    (node.blocks || []).forEach(b => {
+      const slot = (b.slot_lines || []).length
+        ? (b.slot_lines || []).map(esc).join('<br>')
+        : '—';
+      [['y', ''], ['t', '']].forEach(([k]) => {
+        const r = b[k] || [];
+        rows.push(`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td><b>${esc(b.biz)}</b></td>` +
+          r.slice(3, 13).map(v => `<td class="num">${esc(v)}</td>`).join('') +
+          `<td rowspan="2" class="slot-cell" style="vertical-align:middle;text-align:right;font-size:11.5px">${slot}</td>` +
+          `<td rowspan="2" style="vertical-align:middle;text-align:center"><b>${esc(b.budget || '—')}</b></td></tr>`);
+      });
+      const chg = b.chg || [];
+      rows.push(`<tr class="hub-env-row"><td colspan="3"><b>${esc(b.biz)}环比</b></td>` +
+        chg.map(v => `<td class="num">${esc(v)}</td>`).join('') + '<td></td><td></td></tr>');
+    });
+    $('#kgTable').innerHTML = `<table class="hub-table wide"><thead><tr>
+      <th>日期</th><th>时间</th><th>业务类型</th><th class="num">消耗</th><th class="num">曝光量</th>
+      <th class="num">下载量</th><th class="num">激活量</th><th class="num">首日付费数</th>
+      <th class="num">激活成本</th><th class="num">付费成本</th><th class="num">下载成本</th>
+      <th class="num">激活率</th><th class="num">付费率</th><th>投放时段</th><th>预算</th>
+      </tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  }
+
+  function renderProject(subLabel) {
     const p = projectById(state.curProject);
     if (!p) { crumb(['项目']); return; }
-    crumb([p.group, p.name]);
+    crumb(subLabel ? [p.group, p.name, subLabel] : [p.group, p.name]);
     const ov = (DATA.overview || {})[p.id] || {};
     $('#projTitle').textContent = `${p.name} · ${p.platform}`;
     $('#projSub').textContent = `最近完整日期 ${ov.latest_complete_date || '—'} · 数据来源：${ov.data_source || '—'}`;
@@ -265,6 +323,7 @@
   }
 
   const TM_HOURS = [10, 14, 16, 17, 18, 22];
+  const KG_HOURS = [10, 14, 18, 22];
   function tmFmtInt(v) { return (v === null || v === undefined) ? '—' : Math.round(Number(v)).toLocaleString('zh-CN'); }
   function tmFmtDec(v) { return (v === null || v === undefined) ? '—' : Number(v).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function tmFmtPct(v) { return (v === null || v === undefined) ? '—' : (Number(v) * 100).toFixed(2) + '%'; }
@@ -322,7 +381,7 @@
         rows.push(`<tr class="${isEnv ? 'hub-env-row' : ''}"><td>${esc(dt)}</td><td>${esc(hour)}</td><td><b>${esc(name)}</b></td>${cells.map(c => `<td class="num">${esc(c)}</td>`).join('')}</tr>`);
       });
     });
-    $('#tmTable').innerHTML = `<table class="hub-table"><thead><tr>
+    $('#tmTable').innerHTML = `<table class="hub-table wide"><thead><tr>
       <th>日期</th><th>时间</th><th>账户</th><th class="num">曝光</th><th class="num">下载</th>
       <th class="num">消耗</th><th class="num">下载均价</th><th class="num">回传激活</th>
       <th class="num">回传激活成本</th><th class="num">留存</th><th class="num">昨日总激活</th>
@@ -363,13 +422,27 @@
       return;
     }
     if (nav === 'qunar') { go('qunar-daily'); return; }
-    if (nav === 'tm-hourly') { $('#hub-page-tm-hourly').style.display = ''; renderTmHourly(); }
+    if (nav === 'project' && (arg === 'tencent-map' || arg === 'kugou-vivo')) {
+      go(arg === 'tencent-map' ? 'tm-overview' : 'kg-overview'); return;
+    }
+    if (nav === 'tm-overview') {
+      state.curProject = 'tencent-map';
+      $('#hub-page-project').style.display = '';
+      renderProject('总览');
+    } else if (nav === 'kg-overview') {
+      state.curProject = 'kugou-vivo';
+      $('#hub-page-project').style.display = '';
+      renderProject('总览');
+    } else if (nav === 'tm-hourly') { $('#hub-page-tm-hourly').style.display = ''; renderTmHourly(); }
+    else if (nav === 'kg-hourly') { $('#hub-page-kg-hourly').style.display = ''; renderKgHourly(); }
     else if (nav === 'project') { state.curProject = arg || state.curProject; $('#hub-page-project').style.display = ''; renderProject(); }
     else if (nav === 'platform') { state.curPlatform = arg || state.curPlatform; $('#hub-page-platform').style.display = ''; renderPlatform(); }
     else if (nav === 'overview') { $('#hub-page-overview').style.display = ''; renderOverview(); }
     else if (nav === 'sources') { $('#hub-page-sources').style.display = ''; renderSources(); }
     else if (nav === 'alerts') { $('#hub-page-alerts').style.display = ''; renderAlerts(); }
-    history.replaceState(null, '', '#' + nav + (arg ? '=' + encodeURIComponent(arg) : ''));
+    const target = (nav === 'tm-overview' || nav === 'kg-overview')
+      ? 'project=' + (nav === 'tm-overview' ? 'tencent-map' : 'kugou-vivo') : nav;
+    history.replaceState(null, '', '#' + target + (arg && nav !== 'tm-overview' && nav !== 'kg-overview' ? '=' + encodeURIComponent(arg) : ''));
     window.scrollTo(0, 0);
   }
 
@@ -383,6 +456,11 @@
     $('#tmHours').addEventListener('click', e => {
       const b = e.target.closest('[data-tmh]');
       if (b && !b.disabled) { state.tmHour = Number(b.dataset.tmh); renderTmHourly(); }
+    });
+    $('#kgDate').addEventListener('change', e => { state.kgDate = e.target.value; renderKgHourly(); });
+    $('#kgHours').addEventListener('click', e => {
+      const b = e.target.closest('[data-kgh]');
+      if (b && !b.disabled) { state.kgHour = Number(b.dataset.kgh); renderKgHourly(); }
     });
     $$('#top5Dim .hub-tab').forEach(b => b.addEventListener('click', () => {
       $$('#top5Dim .hub-tab').forEach(x => x.classList.remove('active'));

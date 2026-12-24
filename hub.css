@@ -55,6 +55,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.55 "Microsoft Ya
 .hub-grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media(max-width:1100px){.hub-grid2{grid-template-columns:1fr}}
 .hub-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.hub-table.wide{min-width:1120px;white-space:nowrap}
+.hub-table.wide td.slot-cell{white-space:normal;min-width:180px;line-height:1.5}
 .hub-table th{text-align:left;color:var(--muted);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
 .hub-table td{padding:8px 10px;border-bottom:1px solid #f1f5f9}
 .hub-table tr:last-child td{border-bottom:0}

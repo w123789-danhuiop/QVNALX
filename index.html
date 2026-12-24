@@ -29,8 +29,11 @@
       <div class="hub-nav-item hub-nav-sub" data-nav="qunar-balance">账户余额监控</div>
       <div class="hub-nav-item hub-nav-sub" data-nav="qunar-bid">出价版位</div>
       <div class="hub-nav-item" data-nav="project" data-project="tencent-map">腾讯地图</div>
+      <div class="hub-nav-item hub-nav-sub" data-nav="tm-overview">总览</div>
       <div class="hub-nav-item hub-nav-sub" data-nav="tm-hourly">时报</div>
       <div class="hub-nav-item" data-nav="project" data-project="kugou-vivo">酷狗直播</div>
+      <div class="hub-nav-item hub-nav-sub" data-nav="kg-overview">总览</div>
+      <div class="hub-nav-item hub-nav-sub" data-nav="kg-hourly">时报</div>
       <div class="hub-nav-item" data-nav="project" data-project="ximalaya-vivo">喜马拉雅极速版</div>
       <div class="hub-nav-item" data-nav="project" data-project="lanren">懒人听书</div>
 
@@ -136,6 +139,34 @@
         <div class="hub-card">
           <div class="hub-card-head"><div class="hub-card-title">结构化数据</div><div class="hub-card-sub">商店 / 非商店 / 汇总 · 昨日 · 今日 · 环比</div></div>
           <div id="tmTable" style="overflow-x:auto"></div>
+        </div>
+      </section>
+
+      <!-- 酷狗直播 · 时报 -->
+      <section id="hub-page-kg-hourly" class="hub-page" style="display:none">
+        <div class="hub-card">
+          <div class="hub-card-head">
+            <div>
+              <div class="hub-card-title">酷狗直播 · VIVO渠道 时报</div>
+              <div class="hub-card-sub" id="kgSub">统计区间 00:00~10:00（不含10点时段，环比前一日同时段）</div>
+            </div>
+            <div class="hub-toolbar" style="margin:0">
+              <select id="kgDate" class="hub-select"></select>
+              <div class="hub-tabs" id="kgHours"></div>
+            </div>
+          </div>
+          <div class="hub-note" id="kgCaliber"></div>
+        </div>
+        <div class="hub-card">
+          <div class="hub-card-head">
+            <div class="hub-card-title">时报图卡</div>
+            <div class="hub-card-sub" id="kgImgSub">与钉钉群推送样式一致</div>
+          </div>
+          <div style="overflow-x:auto"><img id="kgImage" alt="酷狗直播VIVO渠道时报" style="max-width:100%;display:block;border:1px solid var(--border);border-radius:6px"></div>
+        </div>
+        <div class="hub-card">
+          <div class="hub-card-head"><div class="hub-card-title">结构化数据</div><div class="hub-card-sub">拉新 / 召回 · 前一日 · 当日 · 环比 · 投放时段 / 预算</div></div>
+          <div id="kgTable" style="overflow-x:auto"></div>
         </div>
       </section>
 
@@ -493,8 +524,9 @@
 <script src="qunar-balance.js"></script>
 <script src="qunar-plan-bid.js"></script>
 <script src="tm-hourly.js?v=20261224"></script>
+<script src="kg-hourly.js?v=20261224"></script>
 <script src="app.js"></script>
 <script src="hub-snapshot.js?v=20261223b"></script>
-<script src="hub.js?v=20261224"></script>
+<script src="hub.js?v=20261224b"></script>
 </body>
 </html>
