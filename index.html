@@ -43,6 +43,9 @@
       <div class="hub-nav-item" data-nav="project" data-project="kugou-honor">酷狗直播</div>
       <div class="hub-nav-item hub-nav-sub" data-nav="hk-overview">总览</div>
       <div class="hub-nav-item hub-nav-sub" data-nav="hk-hourly">时报</div>
+      <div class="hub-nav-item" data-nav="project" data-project="ximalaya-honor">喜马拉雅极速版</div>
+      <div class="hub-nav-item hub-nav-sub" data-nav="xh-overview">账户总览</div>
+      <div class="hub-nav-item hub-nav-sub" data-nav="xh-hourly">时报</div>
 
       <div class="hub-group">项目-华为</div>
       <div class="hub-nav-item" data-nav="project" data-project="jiuyao-huawei">就要K歌</div>
@@ -227,6 +230,54 @@
         <div class="hub-card">
           <div class="hub-card-head"><div class="hub-card-title">结构化数据</div><div class="hub-card-sub">拉新 / 召回 · 昨日同期 / 今日 · 环比</div></div>
           <div id="hkTable" style="overflow-x:auto"></div>
+        </div>
+      </section>
+
+      <!-- 项目-荣耀 · 喜马拉雅极速版 · 账户总览（保留原荣耀喜马拉雅界面） -->
+      <section id="hub-page-xh-overview" class="hub-page" style="display:none">
+        <div class="hub-card">
+          <div class="hub-card-head">
+            <div>
+              <div class="hub-card-title">喜马拉雅极速版 · 荣耀渠道 账户总览</div>
+              <div class="hub-card-sub" id="xhOvSub">广告主ID 641523 · 原荣耀喜马拉雅界面</div>
+            </div>
+            <div class="hub-toolbar" style="margin:0">
+              <button class="hub-btn primary" data-nav="xh-hourly">查看时报</button>
+            </div>
+          </div>
+          <div class="hub-note" id="xhOvCaliber"></div>
+        </div>
+        <div class="hub-card">
+          <div class="hub-card-head"><div class="hub-card-title">账户总览图卡</div><div class="hub-card-sub" id="xhOvImgSub">原「喜马拉雅极速版荣耀」对话界面</div></div>
+          <div style="overflow-x:auto"><img id="xhOvImage" alt="喜马拉雅极速版荣耀账户总览" style="max-width:100%;display:block;border:1px solid var(--border);border-radius:6px"></div>
+        </div>
+      </section>
+
+      <!-- 项目-荣耀 · 喜马拉雅极速版 · 时报 -->
+      <section id="hub-page-xh-hourly" class="hub-page" style="display:none">
+        <div class="hub-card">
+          <div class="hub-card-head">
+            <div>
+              <div class="hub-card-title">喜马拉雅极速版 · 荣耀渠道 时报</div>
+              <div class="hub-card-sub" id="xhSub">统计时段 00:00~10:00（同比上周同日 · 环比昨日同时段）</div>
+            </div>
+            <div class="hub-toolbar" style="margin:0">
+              <select id="xhDate" class="hub-select"></select>
+              <div class="hub-tabs" id="xhHours"></div>
+            </div>
+          </div>
+          <div class="hub-note" id="xhCaliber"></div>
+        </div>
+        <div class="hub-card">
+          <div class="hub-card-head">
+            <div class="hub-card-title">时报图卡</div>
+            <div class="hub-card-sub" id="xhImgSub">推送至飞书群「去哪数据」</div>
+          </div>
+          <div style="overflow-x:auto"><img id="xhImage" alt="喜马拉雅极速版荣耀渠道时报" style="max-width:100%;display:block;border:1px solid var(--border);border-radius:6px"></div>
+        </div>
+        <div class="hub-card">
+          <div class="hub-card-head"><div class="hub-card-title">结构化数据</div><div class="hub-card-sub">上周同日 / 昨日 / 今日 · 同比 / 环比 · 出价</div></div>
+          <div id="xhTable" style="overflow-x:auto"></div>
         </div>
       </section>
 
@@ -587,8 +638,9 @@
 <script src="kg-hourly.js?v=20261224"></script>
 <script src="xm-hourly.js?v=20261224e"></script>
 <script src="hk-hourly.js?v=20261224f"></script>
+<script src="xh-hourly.js?v=20261224g"></script>
 <script src="app.js"></script>
 <script src="hub-snapshot.js?v=20261223b"></script>
-<script src="hub.js?v=20261224f"></script>
+<script src="hub.js?v=20261224g"></script>
 </body>
 </html>

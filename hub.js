@@ -504,6 +504,78 @@
       </tr></thead><tbody>${rows.join('')}</tbody></table>`;
   }
 
+  const XH_HOURS = [10, 14, 16, 18];
+  function xhPct(v) {
+    if (v === null || v === undefined) return '-';
+    return (Number(v) * 100).toFixed(2) + '%';
+  }
+  function renderXhOverview() {
+    crumb(['项目-荣耀', '喜马拉雅极速版', '账户总览']);
+    const XH = window.XH_HOURLY || {};
+    const img = XH.overview_image || 'assets/xh/honor_report_latest.png';
+    const latest = XH.latest_date ? (XH.dates || {})[XH.latest_date] : null;
+    const node = latest && latest.nodes ? latest.nodes[String(XH.latest_hour)] : null;
+    $('#xhOvSub').textContent = '广告主ID 641523 · 荣耀 · 原荣耀喜马拉雅界面'
+      + (XH.latest_date ? ` · 最新数据 ${XH.latest_date} ${String(XH.latest_hour || '').padStart(2, '0')}点` : '');
+    $('#xhOvCaliber').textContent = XH.caliber || '';
+    if (node && node.summary) {
+      const s = node.summary;
+      $('#xhOvImgSub').textContent = `今日消耗 ${hkNum(s.cost, 2)} · 激活 ${hkNum(s.act)} · 今日次留率 ${xhPct(s.rate)} · 昨日次留率 ${xhPct(s.y_rate)}`;
+    } else {
+      $('#xhOvImgSub').textContent = '原「喜马拉雅极速版荣耀」对话界面';
+    }
+    $('#xhOvImage').src = img + '?v=' + encodeURIComponent((XH.generated_at || '').replace(/[^0-9]/g, ''));
+  }
+  function renderXhHourly() {
+    crumb(['项目-荣耀', '喜马拉雅极速版', '时报']);
+    const XH = window.XH_HOURLY || {};
+    const dates = Object.keys(XH.dates || {}).sort().reverse();
+    if (!dates.length) {
+      $('#xhSub').textContent = '暂无时报数据';
+      $('#xhCaliber').textContent = '';
+      $('#xhHours').innerHTML = '';
+      $('#xhImage').removeAttribute('src');
+      $('#xhTable').innerHTML = '<div class="hub-empty"><b>暂无时报数据</b>运行 tools/xh_hourly.py 后自动生成</div>';
+      return;
+    }
+    if (!state.xhDate || !dates.includes(state.xhDate)) state.xhDate = XH.latest_date || dates[0];
+    const day = XH.dates[state.xhDate];
+    const okHours = XH_HOURS.filter(h => day.nodes && day.nodes[String(h)] && day.nodes[String(h)].status === 'ok');
+    if (!state.xhHour || !XH_HOURS.includes(state.xhHour)) state.xhHour = XH.latest_hour || okHours[okHours.length - 1] || XH_HOURS[0];
+    $('#xhDate').innerHTML = dates.map(d => `<option value="${esc(d)}"${d === state.xhDate ? ' selected' : ''}>${esc(d)}</option>`).join('');
+    $('#xhHours').innerHTML = XH_HOURS.map(h => {
+      const has = !!(day.nodes && day.nodes[String(h)] && day.nodes[String(h)].status === 'ok');
+      return `<button class="hub-tab${h === state.xhHour ? ' active' : ''}" data-xhh="${h}"${has ? '' : ' disabled style="opacity:.45;cursor:not-allowed"'}>${h}点</button>`;
+    }).join('');
+    $('#xhCaliber').textContent = day.caliber || XH.caliber || '';
+    const node = (day.nodes || {})[String(state.xhHour)];
+    if (!node || node.status !== 'ok') {
+      $('#xhSub').textContent = `${state.xhDate} ${state.xhHour}点 尚未到达或未出数`;
+      $('#xhImage').removeAttribute('src');
+      $('#xhTable').innerHTML = '<div class="hub-empty"><b>该时点暂无数据</b>10 / 14 / 16 / 18 点自动出图</div>';
+      return;
+    }
+    const hh = String(node.hour).padStart(2, '0');
+    $('#xhSub').textContent = `统计时段 ${state.xhDate} 00:00~${hh}:00（同比上周同日 · 环比昨日同时段）`;
+    $('#xhImgSub').textContent = `统计日 ${state.xhDate} · ${hh}点 · 出价 ${node.price || '—'} · 推送至飞书群「去哪数据」`;
+    $('#xhImage').src = node.image + '?v=' + encodeURIComponent((XH.generated_at || '').replace(/[^0-9]/g, ''));
+    const rows = (node.rows || []).map(r => `<tr><td>${esc(r.date)}</td><td>${esc(hh)}</td><td>${esc(r.price || '—')}</td>` +
+      [hkNum(r.cost, 2), hkNum(r.imp), hkNum(r.dl), hkNum(r.dl_cost, 2), xhPct(r.dl_rate),
+       hkNum(r.act), hkNum(r.act_cost, 2), hkNum(r.ret), xhPct(r.ret_rate)]
+        .map(c => `<td class="num">${esc(c)}</td>`).join('') + '</tr>');
+    [['同比', node.yoy || {}], ['环比', node.mom || {}]].forEach(([label, e]) => {
+      rows.push(`<tr class="hub-env-row"><td><b>${label}</b></td><td></td><td></td>` +
+        [hkEnv(e.cost), hkEnv(e.imp), hkEnv(e.dl), hkEnv(e.dl_cost), hkEnv(e.dl_rate),
+         hkEnv(e.act), hkEnv(e.act_cost), hkEnv(e.ret), hkEnv(e.ret_rate)]
+          .map(c => `<td class="num">${esc(c)}</td>`).join('') + '</tr>');
+    });
+    $('#xhTable').innerHTML = `<table class="hub-table wide"><thead><tr>
+      <th>日期</th><th>时间</th><th>出价</th><th class="num">账户消费</th><th class="num">曝光量</th>
+      <th class="num">下载量</th><th class="num">下载成本</th><th class="num">下载率</th>
+      <th class="num">激活量</th><th class="num">激活成本</th><th class="num">实时次留</th>
+      <th class="num">实时次留率</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  }
+
   const QUNAR_MAP = {
     'qunar-daily': 'daily', 'qunar-weekly': 'weekly', 'qunar-hourly': 'hourly',
     'qunar-balance': 'balance', 'qunar-bid': 'bid'
@@ -538,18 +610,24 @@
       return;
     }
     if (nav === 'qunar') { go('qunar-daily'); return; }
-    const OVERVIEW_PROJ = { 'tm-overview': 'tencent-map', 'kg-overview': 'kugou-vivo', 'xm-overview': 'ximalaya-vivo', 'hk-overview': 'kugou-honor' };
-    if (nav === 'project' && (arg === 'tencent-map' || arg === 'kugou-vivo' || arg === 'ximalaya-vivo' || arg === 'kugou-honor')) {
-      go(arg === 'tencent-map' ? 'tm-overview' : arg === 'kugou-vivo' ? 'kg-overview' : arg === 'ximalaya-vivo' ? 'xm-overview' : 'hk-overview'); return;
+    const OVERVIEW_PROJ = { 'tm-overview': 'tencent-map', 'kg-overview': 'kugou-vivo', 'xm-overview': 'ximalaya-vivo', 'hk-overview': 'kugou-honor', 'xh-overview': 'ximalaya-honor' };
+    const PROJ_OVERVIEW = { 'tencent-map': 'tm-overview', 'kugou-vivo': 'kg-overview', 'ximalaya-vivo': 'xm-overview', 'kugou-honor': 'hk-overview', 'ximalaya-honor': 'xh-overview' };
+    if (nav === 'project' && PROJ_OVERVIEW[arg]) {
+      go(PROJ_OVERVIEW[arg]); return;
     }
     if (nav === 'tm-overview' || nav === 'kg-overview' || nav === 'xm-overview' || nav === 'hk-overview') {
       state.curProject = OVERVIEW_PROJ[nav];
       $('#hub-page-project').style.display = '';
       renderProject('总览');
+    } else if (nav === 'xh-overview') {
+      state.curProject = 'ximalaya-honor';
+      $('#hub-page-xh-overview').style.display = '';
+      renderXhOverview();
     } else if (nav === 'tm-hourly') { $('#hub-page-tm-hourly').style.display = ''; renderTmHourly(); }
     else if (nav === 'kg-hourly') { $('#hub-page-kg-hourly').style.display = ''; renderKgHourly(); }
     else if (nav === 'xm-hourly') { $('#hub-page-xm-hourly').style.display = ''; renderXmHourly(); }
     else if (nav === 'hk-hourly') { $('#hub-page-hk-hourly').style.display = ''; renderHkHourly(); }
+    else if (nav === 'xh-hourly') { $('#hub-page-xh-hourly').style.display = ''; renderXhHourly(); }
     else if (nav === 'project') { state.curProject = arg || state.curProject; $('#hub-page-project').style.display = ''; renderProject(); }
     else if (nav === 'platform') { state.curPlatform = arg || state.curPlatform; $('#hub-page-platform').style.display = ''; renderPlatform(); }
     else if (nav === 'overview') { $('#hub-page-overview').style.display = ''; renderOverview(); }
@@ -585,6 +663,11 @@
     $('#hkHours').addEventListener('click', e => {
       const b = e.target.closest('[data-hkh]');
       if (b && !b.disabled) { state.hkHour = Number(b.dataset.hkh); renderHkHourly(); }
+    });
+    $('#xhDate').addEventListener('change', e => { state.xhDate = e.target.value; renderXhHourly(); });
+    $('#xhHours').addEventListener('click', e => {
+      const b = e.target.closest('[data-xhh]');
+      if (b && !b.disabled) { state.xhHour = Number(b.dataset.xhh); renderXhHourly(); }
     });
     $$('#top5Dim .hub-tab').forEach(b => b.addEventListener('click', () => {
       $$('#top5Dim .hub-tab').forEach(x => x.classList.remove('active'));
