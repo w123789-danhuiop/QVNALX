@@ -520,5 +520,12 @@
       go(nav, arg ? decodeURIComponent(arg) : undefined);
     }
   }
+  window.addEventListener('hashchange', () => {
+    const hash = (location.hash || '').replace(/^#/, '');
+    if (hash) {
+      const [nav, arg] = hash.split('=');
+      go(nav, arg ? decodeURIComponent(arg) : undefined);
+    }
+  });
   document.addEventListener('DOMContentLoaded', init);
 })();
