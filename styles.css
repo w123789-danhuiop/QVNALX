@@ -190,3 +190,29 @@ body {
   .chart-body { flex-direction: column; }
   .month-summary { width: 100%; flex-basis: auto; border-left: none; border-top: 1px solid var(--line); padding: 14px 0 0; }
 }
+
+/* ---------- 每日出价追踪表（出价版位页） ---------- */
+.bid-track-scroll { max-height: calc(100vh - 250px); overflow: auto; }
+.bid-track-table { border-collapse: separate; border-spacing: 0; table-layout: fixed; min-width: max-content; }
+.bid-track-table th, .bid-track-table td {
+  padding: 7px 10px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bid-track-table th:nth-child(1), .bid-track-table td:nth-child(1) {
+  width: 96px; min-width: 96px; max-width: 96px; position: sticky; left: 0; z-index: 2; background: #fff; text-align: left;
+}
+.bid-track-table th:nth-child(2), .bid-track-table td:nth-child(2) {
+  width: 360px; min-width: 360px; max-width: 360px; position: sticky; left: 96px; z-index: 2; background: #fff; text-align: left;
+}
+.bid-track-table th:nth-child(3), .bid-track-table td:nth-child(3) {
+  width: 120px; min-width: 120px; max-width: 120px; position: sticky; left: 456px; z-index: 2; background: #fff; text-align: left;
+}
+.bid-track-table thead th { position: sticky; top: 0; z-index: 3; background: #305496; color: #fff; }
+.bid-track-table thead th:nth-child(1) { left: 0; }
+.bid-track-table thead th:nth-child(2) { left: 96px; }
+.bid-track-table thead th:nth-child(3) { left: 456px; }
+.bid-track-table th.bid-date-col, .bid-track-table td.bid-date-col {
+  width: 92px; min-width: 92px; max-width: 92px; text-align: center; background: #fffaf0; color: #7a4f00;
+}
+.bid-track-table thead th.bid-date-col { background: #305496; color: #fff; }
+.bid-track-table tbody tr:hover td { background: #f5f8ff; }
+.bid-track-table tbody tr:hover td.bid-date-col { background: #eef5ff; }
